@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { CrearEvento } from './components/CrearEvento';
 import { DetalleEvento } from './components/DetalleEvento';
+import { LandingPage } from './components/LandingPage';
 import { apiRequest } from './services/api';
-import { obtenerMisEventos } from './services/eventosService';
+import { eliminarEvento, obtenerMisEventos } from './services/eventosService';
 
 function obtenerTituloEvento(evento) {
   return (
@@ -24,9 +26,12 @@ function App() {
 
   const [eventos, setEventos] = useState([]);
   const [eventoSeleccionadoId, setEventoSeleccionadoId] = useState('');
+  const [confirmarEliminarId, setConfirmarEliminarId] = useState('');
+  const [eliminandoId, setEliminandoId] = useState('');
   const [loadingLogin, setLoadingLogin] = useState(false);
   const [loadingEventos, setLoadingEventos] = useState(false);
   const [error, setError] = useState('');
+  const [mensajeEvento, setMensajeEvento] = useState('');
 
   const eventoSeleccionado =
     eventos.find((ev) => (ev._id || ev.id) === eventoSeleccionadoId) || null;
@@ -69,6 +74,7 @@ function App() {
     e.preventDefault();
     setLoadingLogin(true);
     setError('');
+    setMensajeEvento('');
 
     try {
       const data = await apiRequest('/api/usuarios/login', {
@@ -92,38 +98,48 @@ function App() {
     setUsuario(null);
     setEventos([]);
     setEventoSeleccionadoId('');
+    setConfirmarEliminarId('');
+    setMensajeEvento('');
     localStorage.removeItem('token');
     localStorage.removeItem('usuario');
   };
 
+  const handleEliminarEvento = async (eventoId) => {
+    if (!eventoId || !token) return;
+
+    setEliminandoId(eventoId);
+    setError('');
+    setMensajeEvento('');
+
+    try {
+      await eliminarEvento(token, eventoId);
+      setEventos((prev) => prev.filter((ev) => (ev._id || ev.id) !== eventoId));
+      if (eventoSeleccionadoId === eventoId) {
+        setEventoSeleccionadoId('');
+      }
+      setConfirmarEliminarId('');
+      setMensajeEvento('Celebración eliminada correctamente.');
+    } catch (err) {
+      setError(err.message || 'No se pudo eliminar la celebración.');
+    } finally {
+      setEliminandoId('');
+    }
+  };
+
   return (
-    <div style={{ maxWidth: '780px', margin: '2.5rem auto', padding: '0 1rem', fontFamily: 'sans-serif' }}>
+    <div style={{ maxWidth: '820px', margin: '2.5rem auto', padding: '0 1rem', fontFamily: 'sans-serif' }}>
       <h1>Invita App - React</h1>
 
       {!usuario ? (
-        <form
-          onSubmit={handleLogin}
-          style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxWidth: '400px' }}
-        >
-          <input
-            type="email"
-            placeholder="Correo"
-            value={correo}
-            onChange={(e) => setCorreo(e.target.value)}
-            required
-          />
-          <input
-            type="password"
-            placeholder="Contraseña"
-            value={contrasena}
-            onChange={(e) => setContrasena(e.target.value)}
-            required
-          />
-          <button type="submit" disabled={loadingLogin}>
-            {loadingLogin ? 'Conectando...' : 'Iniciar sesión'}
-          </button>
-          {error && <p style={{ color: 'crimson' }}>{error}</p>}
-        </form>
+        <LandingPage
+          correo={correo}
+          contrasena={contrasena}
+          onChangeCorreo={setCorreo}
+          onChangeContrasena={setContrasena}
+          onSubmitLogin={handleLogin}
+          loadingLogin={loadingLogin}
+          error={error}
+        />
       ) : (
         <div>
           <div
@@ -150,6 +166,19 @@ function App() {
             <div>
               <h2>Mis celebraciones</h2>
 
+              <CrearEvento
+                token={token}
+                onEventoCreado={(eventoNuevo) => {
+                  setMensajeEvento('');
+                  if (eventoNuevo && (eventoNuevo._id || eventoNuevo.id)) {
+                    setEventos((prev) => [eventoNuevo, ...prev]);
+                  } else {
+                    obtenerMisEventos(token).then(setEventos).catch(() => {});
+                  }
+                }}
+              />
+
+              {mensajeEvento && <p style={{ color: '#15803d' }}>{mensajeEvento}</p>}
               {loadingEventos && <p>Cargando tus eventos...</p>}
               {error && <p style={{ color: 'crimson' }}>{error}</p>}
 
@@ -160,6 +189,9 @@ function App() {
               <div style={{ display: 'grid', gap: '12px' }}>
                 {eventos.map((ev) => {
                   const id = ev._id || ev.id;
+                  const pidiendoConfirmacion = confirmarEliminarId === id;
+                  const ocupado = eliminandoId === id;
+
                   return (
                     <div
                       key={id}
@@ -174,9 +206,41 @@ function App() {
                         Tipo: <strong>{ev.tipo_evento || 'personalizado'}</strong> · Slug:{' '}
                         <code>{ev.slug || '-'}</code>
                       </p>
-                      <button onClick={() => setEventoSeleccionadoId(id)}>
-                        Administrar evento
-                      </button>
+
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                        <button onClick={() => setEventoSeleccionadoId(id)}>
+                          Administrar evento
+                        </button>
+
+                        {!pidiendoConfirmacion ? (
+                          <button
+                            type="button"
+                            disabled={ocupado}
+                            onClick={() => setConfirmarEliminarId(id)}
+                            style={{ color: 'crimson' }}
+                          >
+                            Eliminar
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              disabled={ocupado}
+                              onClick={() => handleEliminarEvento(id)}
+                              style={{ color: 'crimson', fontWeight: 'bold' }}
+                            >
+                              {ocupado ? 'Eliminando...' : 'Confirmar eliminar'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={ocupado}
+                              onClick={() => setConfirmarEliminarId('')}
+                            >
+                              Cancelar
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
