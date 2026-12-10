@@ -4,33 +4,33 @@ const DEMOS_INVITACION = {
   baby: {
     badge: '¡Viene en camino!',
     titulo: 'Baby Shower de Patricio',
-    fecha: 'Sábado 25 de Diciembre · 22:00 hrs',
-    lugar: '📍 Pesebre de tu iglesia, Santiago',
+    fecha: 'Sábado 14 de Diciembre · 16:30 hrs',
+    lugar: '📍 Salón Los Aromos, Vitacura',
     regalo1: 'Pañales RN (3 packs)',
     regalo2: 'Manta de apego',
-    bgCard: '#eff6ff',
+    bgCard: 'linear-gradient(160deg, #eff6ff 0%, #e0e7ff 100%)',
     badgeBg: '#dbeafe',
     badgeColor: '#1d4ed8',
   },
   boda: {
     badge: '¡Nos casamos!',
     titulo: 'Nicole y Nicolás',
-    fecha: 'Viernes 02 de Mayo · 18:00 hrs',
-    lugar: '📍 San Remo, Italia',
-    regalo1: 'Musica de Tiziano Ferro',
-    regalo2: 'Un Completo',
-    bgCard: '#fff1f2',
+    fecha: 'Viernes 20 de Febrero · 18:00 hrs',
+    lugar: '📍 Viña Santa Carolina, Santiago',
+    regalo1: 'Set copas de cristal',
+    regalo2: 'Cafetera espresso',
+    bgCard: 'linear-gradient(160deg, #fff1f2 0%, #fce7f3 100%)',
     badgeBg: '#ffe4e6',
     badgeColor: '#be123c',
   },
   cumple: {
     badge: '¡Celebremos juntos!',
     titulo: 'Cumpleaños de Hector',
-    fecha: 'Domingo 29 de Febrero · 17:00 hrs',
-    lugar: '📍 Cancha Estadio Monumental El David Arellano',
-    regalo1: 'Un Mantel',
-    regalo2: 'Una Copa',
-    bgCard: '#fffbeb',
+    fecha: 'Domingo 11 de Enero · 17:00 hrs',
+    lugar: '📍 Terraza Parque Araucano',
+    regalo1: 'Giftcard librería',
+    regalo2: 'Juego de mesa',
+    bgCard: 'linear-gradient(160deg, #fffbeb 0%, #fef3c7 100%)',
     badgeBg: '#fef3c7',
     badgeColor: '#b45309',
   },
@@ -56,57 +56,36 @@ export function LandingPage({
   };
 
   return (
-    <div style={{ display: 'grid', gap: '2rem' }}>
+    <div className="fade-up" style={{ display: 'grid', gap: '2rem' }}>
       {/* Hero + 3 pasos */}
-      <section
-        style={{
-          padding: '1.75rem',
-          borderRadius: '16px',
-          border: '1px solid #cbd5e1',
-          backgroundColor: '#f8fafc',
-        }}
-      >
-        <span
-          style={{
-            display: 'inline-block',
-            fontSize: '12px',
-            fontWeight: 'bold',
-            color: '#4f46e5',
-            marginBottom: '8px',
-          }}
-        >
+      <section className="card-panel">
+        <span className="badge badge-neutral" style={{ marginBottom: '10px' }}>
           🎉 INVITACIONES DIGITALES E INTERACTIVAS
         </span>
-        <h2 style={{ margin: '0 0 10px 0', fontSize: '1.75rem' }}>
+        <h2 style={{ margin: '0 0 10px 0', fontSize: '1.85rem', letterSpacing: '-0.02em' }}>
           Organiza tu evento y sorprende a tus invitados con Invitapp
         </h2>
-        <p style={{ margin: '0 0 1.5rem 0', color: '#475569', lineHeight: 1.55 }}>
+        <p className="text-muted" style={{ margin: '0 0 1.5rem 0', lineHeight: 1.6 }}>
           Crea invitaciones con enlace único, recibe confirmaciones en tiempo real y coordina listas
           de regalos sin duplicados ni complicaciones.
         </p>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-            gap: '12px',
-          }}
-        >
-          <div style={{ padding: '1rem', borderRadius: '12px', border: '1px solid #e2e8f0', backgroundColor: '#fff' }}>
+        <div className="grid-cards">
+          <div className="card-subtle">
             <strong>1. Elige tu tipo de evento</strong>
-            <p style={{ margin: '6px 0 0 0', fontSize: '13px', color: '#475569' }}>
+            <p className="text-muted" style={{ margin: '6px 0 0 0', fontSize: '0.88rem' }}>
               Baby Shower, Matrimonio, Cumpleaños, Asado, Fiesta o Personalizado.
             </p>
           </div>
-          <div style={{ padding: '1rem', borderRadius: '12px', border: '1px solid #e2e8f0', backgroundColor: '#fff' }}>
+          <div className="card-subtle">
             <strong>2. Comparte tu invitación mágica</strong>
-            <p style={{ margin: '6px 0 0 0', fontSize: '13px', color: '#475569' }}>
+            <p className="text-muted" style={{ margin: '6px 0 0 0', fontSize: '0.88rem' }}>
               Los invitados confirman asistencia y revisan regalos o detalles sin enredos.
             </p>
           </div>
-          <div style={{ padding: '1rem', borderRadius: '12px', border: '1px solid #e2e8f0', backgroundColor: '#fff' }}>
+          <div className="card-subtle">
             <strong>3. Monitorea y controla acceso</strong>
-            <p style={{ margin: '6px 0 0 0', fontSize: '13px', color: '#475569' }}>
+            <p className="text-muted" style={{ margin: '6px 0 0 0', fontSize: '0.88rem' }}>
               Revisa confirmaciones, genera tickets QR y valida ingresos el día del evento.
             </p>
           </div>
@@ -114,40 +93,40 @@ export function LandingPage({
       </section>
 
       {/* Herramientas */}
-      <section>
-        <h3 style={{ margin: '0 0 12px 0' }}>¿Qué puedes gestionar dentro?</h3>
+      <section className="card-panel">
+        <h3 style={{ margin: '0 0 14px 0', fontSize: '1.25rem' }}>¿Qué puedes gestionar dentro?</h3>
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))',
-            gap: '12px',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
+            gap: '14px',
           }}
         >
-          <div style={{ padding: '1rem', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-            <span style={{ fontSize: '24px' }}>💌</span>
+          <div className="card-subtle">
+            <span style={{ fontSize: '1.6rem' }}>💌</span>
             <h4 style={{ margin: '8px 0 4px 0' }}>Invitación Mágica</h4>
-            <p style={{ margin: 0, fontSize: '13px', color: '#475569' }}>
+            <p className="text-muted" style={{ margin: 0, fontSize: '0.86rem' }}>
               Fecha, lugar, confirmación RSVP y ticket QR.
             </p>
           </div>
-          <div style={{ padding: '1rem', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-            <span style={{ fontSize: '24px' }}>🎁</span>
+          <div className="card-subtle">
+            <span style={{ fontSize: '1.6rem' }}>🎁</span>
             <h4 style={{ margin: '8px 0 4px 0' }}>Lista de Regalos</h4>
-            <p style={{ margin: 0, fontSize: '13px', color: '#475569' }}>
+            <p className="text-muted" style={{ margin: 0, fontSize: '0.86rem' }}>
               Reserva de regalos sin duplicados.
             </p>
           </div>
-          <div style={{ padding: '1rem', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-            <span style={{ fontSize: '24px' }}>📋</span>
+          <div className="card-subtle">
+            <span style={{ fontSize: '1.6rem' }}>📋</span>
             <h4 style={{ margin: '8px 0 4px 0' }}>Lista de Invitados</h4>
-            <p style={{ margin: 0, fontSize: '13px', color: '#475569' }}>
+            <p className="text-muted" style={{ margin: 0, fontSize: '0.86rem' }}>
               Estados de asistencia y control de acceso.
             </p>
           </div>
-          <div style={{ padding: '1rem', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-            <span style={{ fontSize: '24px' }}>🪑</span>
+          <div className="card-subtle">
+            <span style={{ fontSize: '1.6rem' }}>🪑</span>
             <h4 style={{ margin: '8px 0 4px 0' }}>Módulos y Cuotas</h4>
-            <p style={{ margin: 0, fontSize: '13px', color: '#475569' }}>
+            <p className="text-muted" style={{ margin: 0, fontSize: '0.86rem' }}>
               Insumos, itinerario, música, mesas y más.
             </p>
           </div>
@@ -155,40 +134,33 @@ export function LandingPage({
       </section>
 
       {/* Vista previa interactiva tipo celular */}
-      <section
-        style={{
-          padding: '1.5rem',
-          borderRadius: '16px',
-          border: '1px solid #e2e8f0',
-          backgroundColor: '#f8fafc',
-        }}
-      >
-        <h3 style={{ margin: '0 0 6px 0', textAlign: 'center' }}>
+      <section className="card-panel">
+        <h3 style={{ margin: '0 0 6px 0', textAlign: 'center', fontSize: '1.25rem' }}>
           👀 Vista previa para invitados
         </h3>
-        <p style={{ margin: '0 0 14px 0', textAlign: 'center', fontSize: '14px', color: '#475569' }}>
+        <p className="text-muted" style={{ margin: '0 0 14px 0', textAlign: 'center', fontSize: '0.9rem' }}>
           Cambia de celebración para probar cómo se ve la invitación.
         </p>
 
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '18px' }}>
           <button
             type="button"
+            className={`btn ${tabDemo === 'baby' ? 'btn-active' : ''}`}
             onClick={() => handleCambiarTab('baby')}
-            style={{ fontWeight: tabDemo === 'baby' ? 'bold' : 'normal' }}
           >
             🍼 Baby Shower
           </button>
           <button
             type="button"
+            className={`btn ${tabDemo === 'boda' ? 'btn-active' : ''}`}
             onClick={() => handleCambiarTab('boda')}
-            style={{ fontWeight: tabDemo === 'boda' ? 'bold' : 'normal' }}
           >
             💍 Matrimonio
           </button>
           <button
             type="button"
+            className={`btn ${tabDemo === 'cumple' ? 'btn-active' : ''}`}
             onClick={() => handleCambiarTab('cumple')}
-            style={{ fontWeight: tabDemo === 'cumple' ? 'bold' : 'normal' }}
           >
             🎂 Cumpleaños
           </button>
@@ -196,53 +168,64 @@ export function LandingPage({
 
         <div
           style={{
-            maxWidth: '360px',
+            maxWidth: '370px',
             margin: '0 auto',
-            backgroundColor: '#0f172a',
-            borderRadius: '28px',
-            padding: '10px',
+            background: 'linear-gradient(145deg, #1e293b 0%, #0f172a 100%)',
+            borderRadius: '32px',
+            padding: '12px',
+            boxShadow: '0 24px 48px -14px rgba(15, 23, 42, 0.45)',
           }}
         >
           <div
             style={{
-              backgroundColor: demo.bgCard,
-              borderRadius: '22px',
-              padding: '1.25rem',
+              background: demo.bgCard,
+              borderRadius: '24px',
+              padding: '1.3rem',
             }}
           >
             <div style={{ textAlign: 'center', marginBottom: '12px' }}>
               <span
                 style={{
                   display: 'inline-block',
-                  padding: '3px 10px',
+                  padding: '4px 12px',
                   borderRadius: '999px',
-                  fontSize: '11px',
-                  fontWeight: 'bold',
+                  fontSize: '0.72rem',
+                  fontWeight: 800,
                   backgroundColor: demo.badgeBg,
                   color: demo.badgeColor,
                 }}
               >
                 {demo.badge}
               </span>
-              <h4 style={{ margin: '8px 0 4px 0', fontSize: '1.2rem' }}>{demo.titulo}</h4>
-              <p style={{ margin: 0, fontSize: '12px', color: '#475569' }}>{demo.fecha}</p>
-              <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#64748b' }}>{demo.lugar}</p>
+              <h4 style={{ margin: '8px 0 4px 0', fontSize: '1.25rem' }}>{demo.titulo}</h4>
+              <p style={{ margin: 0, fontSize: '0.78rem', color: '#475569', fontWeight: 600 }}>{demo.fecha}</p>
+              <p style={{ margin: '2px 0 0 0', fontSize: '0.76rem', color: '#64748b' }}>{demo.lugar}</p>
             </div>
 
-            <div style={{ backgroundColor: '#fff', borderRadius: '14px', padding: '12px', marginBottom: '10px' }}>
-              <p style={{ margin: '0 0 8px 0', fontSize: '12px', fontWeight: 'bold' }}>
+            <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', padding: '12px', marginBottom: '10px', boxShadow: '0 6px 16px -10px rgba(15,23,42,0.12)' }}>
+              <p style={{ margin: '0 0 8px 0', fontSize: '0.78rem', fontWeight: 800 }}>
                 Confirma tu asistencia
               </p>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <button type="button" onClick={() => setEstadoDemo('confirmado')}>
+                <button
+                  type="button"
+                  className="btn btn-success"
+                  style={{ padding: '0.5rem 0.7rem', fontSize: '0.8rem' }}
+                  onClick={() => setEstadoDemo('confirmado')}
+                >
                   ✓ Asistiré
                 </button>
-                <button type="button" onClick={() => setEstadoDemo('rechazado')}>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ padding: '0.5rem 0.7rem', fontSize: '0.8rem' }}
+                  onClick={() => setEstadoDemo('rechazado')}
+                >
                   No podré ir
                 </button>
               </div>
               {estadoDemo && (
-                <p style={{ margin: '8px 0 0 0', fontSize: '11px', textAlign: 'center', color: '#0f766e' }}>
+                <p style={{ margin: '8px 0 0 0', fontSize: '0.75rem', textAlign: 'center', fontWeight: 700, color: '#0f766e' }}>
                   {estadoDemo === 'confirmado'
                     ? '✨ Asistencia marcada como Confirmada (demo)'
                     : 'Estado marcado como No asistirá (demo)'}
@@ -250,18 +233,18 @@ export function LandingPage({
               )}
             </div>
 
-            <div style={{ backgroundColor: '#fff', borderRadius: '14px', padding: '12px' }}>
-              <p style={{ margin: '0 0 8px 0', fontSize: '12px', fontWeight: 'bold' }}>
+            <div style={{ backgroundColor: '#ffffff', borderRadius: '16px', padding: '12px', boxShadow: '0 6px 16px -10px rgba(15,23,42,0.12)' }}>
+              <p style={{ margin: '0 0 8px 0', fontSize: '0.78rem', fontWeight: 800 }}>
                 Lista de regalos (demo)
               </p>
-              <div style={{ display: 'grid', gap: '6px', fontSize: '12px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', backgroundColor: '#f8fafc', padding: '6px 10px', borderRadius: '8px' }}>
+              <div style={{ display: 'grid', gap: '6px', fontSize: '0.78rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', backgroundColor: '#f8fafc', padding: '7px 10px', borderRadius: '10px' }}>
                   <span>{demo.regalo1}</span>
-                  <strong>Disponible</strong>
+                  <span className="badge badge-success">Disponible</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', backgroundColor: '#f8fafc', padding: '6px 10px', borderRadius: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', backgroundColor: '#f8fafc', padding: '7px 10px', borderRadius: '10px' }}>
                   <span>{demo.regalo2}</span>
-                  <span>Reservado</span>
+                  <span className="badge badge-warning">Reservado</span>
                 </div>
               </div>
             </div>
@@ -272,38 +255,36 @@ export function LandingPage({
       {/* Formulario de inicio de sesión */}
       <section
         id="login-anfitrion"
-        style={{
-          maxWidth: '420px',
-          padding: '1.25rem',
-          borderRadius: '14px',
-          border: '1px solid #cbd5e1',
-        }}
+        className="card-panel"
+        style={{ maxWidth: '460px', width: '100%', margin: '0 auto' }}
       >
-        <h3 style={{ margin: '0 0 12px 0' }}>Iniciar sesión como anfitrión</h3>
+        <h3 style={{ margin: '0 0 14px 0', textAlign: 'center', fontSize: '1.3rem' }}>
+          Iniciar sesión como anfitrión
+        </h3>
         <form
           onSubmit={onSubmitLogin}
-          style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+          style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
         >
           <input
             type="email"
+            className="input-control"
             placeholder="Correo"
             value={correo}
             onChange={(e) => onChangeCorreo(e.target.value)}
             required
-            style={{ padding: '8px' }}
           />
           <input
             type="password"
+            className="input-control"
             placeholder="Contraseña"
             value={contrasena}
             onChange={(e) => onChangeContrasena(e.target.value)}
             required
-            style={{ padding: '8px' }}
           />
-          <button type="submit" disabled={loadingLogin}>
+          <button type="submit" className="btn btn-primary" disabled={loadingLogin}>
             {loadingLogin ? 'Conectando...' : 'Iniciar sesión'}
           </button>
-          {error && <p style={{ margin: 0, color: 'crimson' }}>{error}</p>}
+          {error && <p className="msg-error" style={{ margin: 0 }}>{error}</p>}
         </form>
       </section>
     </div>

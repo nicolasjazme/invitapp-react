@@ -4,6 +4,7 @@ import { DetalleEvento } from './components/DetalleEvento';
 import { LandingPage } from './components/LandingPage';
 import { apiRequest } from './services/api';
 import { eliminarEvento, obtenerMisEventos } from './services/eventosService';
+import './styles/invitapp.css';
 
 function obtenerTituloEvento(evento) {
   return (
@@ -126,9 +127,36 @@ function App() {
     }
   };
 
+  const irALogin = () => {
+    const el = document.getElementById('login-anfitrion');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
   return (
-    <div style={{ maxWidth: '820px', margin: '2.5rem auto', padding: '0 1rem', fontFamily: 'sans-serif' }}>
-      <h1>Invita App - React</h1>
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="app-brand">
+          <span className="sparkle-icon">✨</span>
+          <h1>Invitapp</h1>
+        </div>
+
+        {!usuario ? (
+          <button type="button" className="btn btn-primary" onClick={irALogin}>
+            Iniciar sesión
+          </button>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <span className="text-muted" style={{ fontSize: '0.9rem' }}>
+              Sesión: <strong style={{ color: '#0f172a' }}>{usuario.nombre || usuario.correo}</strong>
+            </span>
+            <button type="button" className="btn" onClick={handleLogout}>
+              Cerrar sesión
+            </button>
+          </div>
+        )}
+      </header>
 
       {!usuario ? (
         <LandingPage
@@ -140,114 +168,99 @@ function App() {
           loadingLogin={loadingLogin}
           error={error}
         />
+      ) : eventoSeleccionado ? (
+        <DetalleEvento
+          evento={eventoSeleccionado}
+          token={token}
+          onVolver={() => setEventoSeleccionadoId('')}
+        />
       ) : (
-        <div>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '1.5rem',
+        <section className="card-panel fade-up">
+          <h2 style={{ marginTop: 0, marginBottom: '1rem' }}>Mis celebraciones</h2>
+
+          <CrearEvento
+            token={token}
+            onEventoCreado={(eventoNuevo) => {
+              setMensajeEvento('');
+              if (eventoNuevo && (eventoNuevo._id || eventoNuevo.id)) {
+                setEventos((prev) => [eventoNuevo, ...prev]);
+              } else {
+                obtenerMisEventos(token).then(setEventos).catch(() => {});
+              }
             }}
-          >
-            <p style={{ margin: 0 }}>
-              <strong>Conectado como:</strong> {usuario.nombre || usuario.correo}
-            </p>
-            <button onClick={handleLogout}>Cerrar sesión</button>
-          </div>
+          />
 
-          {eventoSeleccionado ? (
-            <DetalleEvento
-              evento={eventoSeleccionado}
-              token={token}
-              onVolver={() => setEventoSeleccionadoId('')}
-            />
-          ) : (
-            <div>
-              <h2>Mis celebraciones</h2>
+          {mensajeEvento && <p className="msg-ok">{mensajeEvento}</p>}
+          {loadingEventos && <p className="text-muted">Cargando tus eventos...</p>}
+          {error && <p className="msg-error">{error}</p>}
 
-              <CrearEvento
-                token={token}
-                onEventoCreado={(eventoNuevo) => {
-                  setMensajeEvento('');
-                  if (eventoNuevo && (eventoNuevo._id || eventoNuevo.id)) {
-                    setEventos((prev) => [eventoNuevo, ...prev]);
-                  } else {
-                    obtenerMisEventos(token).then(setEventos).catch(() => {});
-                  }
-                }}
-              />
-
-              {mensajeEvento && <p style={{ color: '#15803d' }}>{mensajeEvento}</p>}
-              {loadingEventos && <p>Cargando tus eventos...</p>}
-              {error && <p style={{ color: 'crimson' }}>{error}</p>}
-
-              {!loadingEventos && !error && eventos.length === 0 && (
-                <p>Aún no tienes celebraciones creadas en este usuario.</p>
-              )}
-
-              <div style={{ display: 'grid', gap: '12px' }}>
-                {eventos.map((ev) => {
-                  const id = ev._id || ev.id;
-                  const pidiendoConfirmacion = confirmarEliminarId === id;
-                  const ocupado = eliminandoId === id;
-
-                  return (
-                    <div
-                      key={id}
-                      style={{
-                        padding: '1rem',
-                        borderRadius: '10px',
-                        border: '1px solid #d1d5db',
-                      }}
-                    >
-                      <h3 style={{ margin: '0 0 6px 0' }}>{obtenerTituloEvento(ev)}</h3>
-                      <p style={{ margin: '0 0 10px 0', fontSize: '14px', color: '#4b5563' }}>
-                        Tipo: <strong>{ev.tipo_evento || 'personalizado'}</strong> · Slug:{' '}
-                        <code>{ev.slug || '-'}</code>
-                      </p>
-
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                        <button onClick={() => setEventoSeleccionadoId(id)}>
-                          Administrar evento
-                        </button>
-
-                        {!pidiendoConfirmacion ? (
-                          <button
-                            type="button"
-                            disabled={ocupado}
-                            onClick={() => setConfirmarEliminarId(id)}
-                            style={{ color: 'crimson' }}
-                          >
-                            Eliminar
-                          </button>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              disabled={ocupado}
-                              onClick={() => handleEliminarEvento(id)}
-                              style={{ color: 'crimson', fontWeight: 'bold' }}
-                            >
-                              {ocupado ? 'Eliminando...' : 'Confirmar eliminar'}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={ocupado}
-                              onClick={() => setConfirmarEliminarId('')}
-                            >
-                              Cancelar
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+          {!loadingEventos && !error && eventos.length === 0 && (
+            <p className="text-muted">Aún no tienes celebraciones creadas en este usuario.</p>
           )}
-        </div>
+
+          <div className="grid-cards">
+            {eventos.map((ev) => {
+              const id = ev._id || ev.id;
+              const pidiendoConfirmacion = confirmarEliminarId === id;
+              const ocupado = eliminandoId === id;
+
+              return (
+                <article key={id} className="evento-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: '8px' }}>
+                    <h3 style={{ margin: '0 0 6px 0', fontSize: '1.1rem' }}>
+                      {obtenerTituloEvento(ev)}
+                    </h3>
+                    <span className="badge badge-neutral">{ev.tipo_evento || 'personalizado'}</span>
+                  </div>
+
+                  <p className="text-muted" style={{ margin: '0 0 12px 0', fontSize: '0.84rem' }}>
+                    Slug: <code>{ev.slug || '-'}</code>
+                  </p>
+
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => setEventoSeleccionadoId(id)}
+                    >
+                      Administrar evento
+                    </button>
+
+                    {!pidiendoConfirmacion ? (
+                      <button
+                        type="button"
+                        className="btn btn-danger"
+                        disabled={ocupado}
+                        onClick={() => setConfirmarEliminarId(id)}
+                      >
+                        Eliminar
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-danger"
+                          disabled={ocupado}
+                          onClick={() => handleEliminarEvento(id)}
+                        >
+                          {ocupado ? 'Eliminando...' : 'Confirmar'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={ocupado}
+                          onClick={() => setConfirmarEliminarId('')}
+                        >
+                          Cancelar
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
       )}
     </div>
   );
