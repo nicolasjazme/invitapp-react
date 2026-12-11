@@ -1,28 +1,18 @@
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useState } from 'react';
+import { apiRequest } from '../services/api';
 import {
   actualizarInvitadoEvento,
   crearInvitadoEvento,
   eliminarInvitadoEvento,
   obtenerInvitadosEvento,
 } from '../services/invitadosService';
-import {
-  actualizarItemModulo,
-  crearItemModulo,
-  eliminarItemModulo,
-  obtenerItemsModulo,
-} from '../services/modulosService';
 import { CATALOGO_MODULOS, obtenerModulosActivos } from '../utils/modulosEvento';
 import { ControlAccesoQr } from './ControlAccesoQr';
+import { GestorModuloEvento } from './GestorModuloEvento';
 import { InvitacionMagica } from './InvitacionMagica';
 
-function obtenerSiguienteEstado(estadoActual) {
-  const normalizado = String(estadoActual || 'pendiente').toLowerCase();
-  if (normalizado === 'disponible') return 'reservado';
-  if (normalizado === 'reservado') return 'disponible';
-  if (normalizado === 'completado') return 'pendiente';
-  return 'completado';
-}
+const MODULOS_NO_PERMITIDOS_EN_ENUM = new Set(['asistencia', 'incidencias', 'checkin', 'check_in']);
 
 function siguienteEstadoInvitado(estadoActual) {
   const normalizado = String(estadoActual || 'pendiente').toLowerCase();
@@ -31,25 +21,30 @@ function siguienteEstadoInvitado(estadoActual) {
   return 'pendiente';
 }
 
+function claseBadgeEstado(estado) {
+  const e = String(estado || 'pendiente').toLowerCase();
+  if (e === 'confirmado' || e === 'disponible' || e === 'completado') return 'badge badge-success';
+  if (e === 'rechazado') return 'badge badge-danger';
+  if (e === 'reservado') return 'badge badge-warning';
+  return 'badge badge-neutral';
+}
+
 export function DetalleEvento({ evento, token, onVolver }) {
   const eventoId = evento?._id || evento?.id;
-  const modulos = obtenerModulosActivos(evento).filter((m) => CATALOGO_MODULOS[m]);
+  const todasLasClaves = Object.keys(CATALOGO_MODULOS).filter(
+    (m) => !MODULOS_NO_PERMITIDOS_EN_ENUM.has(m)
+  );
 
-  const [moduloActivo, setModuloActivo] = useState(modulos[0] || '');
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [modulosEvento, setModulosEvento] = useState(() =>
+    obtenerModulosActivos(evento).filter((m) => CATALOGO_MODULOS[m])
+  );
+  const [pestanaActiva, setPestanaActiva] = useState('modulos');
+  const [moduloActivo, setModuloActivo] = useState(
+    () => obtenerModulosActivos(evento).filter((m) => CATALOGO_MODULOS[m])[0] || ''
+  );
+  const [guardandoModulos, setGuardandoModulos] = useState(false);
+  const [msgModulos, setMsgModulos] = useState('');
 
-  // Estado del formulario para crear un nuevo ítem en módulo (POST)
-  const [nombre, setNombre] = useState('');
-  const [cantidad, setCantidad] = useState('1');
-  const [descripcion, setDescripcion] = useState('');
-  const [guardando, setGuardando] = useState(false);
-  const [accionId, setAccionId] = useState('');
-  const [mensajeExito, setMensajeExito] = useState('');
-  const [errorForm, setErrorForm] = useState('');
-
-  // Estado de invitados del evento (GET / POST / PUT / DELETE)
   const [invitados, setInvitados] = useState([]);
   const [loadingInvitados, setLoadingInvitados] = useState(false);
   const [errorInvitados, setErrorInvitados] = useState('');
@@ -60,32 +55,8 @@ export function DetalleEvento({ evento, token, onVolver }) {
   const [accionInvitadoId, setAccionInvitadoId] = useState('');
   const [qrAbiertoId, setQrAbiertoId] = useState('');
 
-  // Invitación mágica
   const [mostrarInvitacion, setMostrarInvitacion] = useState(false);
   const [invitadoInvitacion, setInvitadoInvitacion] = useState(null);
-
-  const cargarModuloActual = async (signalActivo = { current: true }) => {
-    if (!eventoId || !moduloActivo || !token) return;
-    const config = CATALOGO_MODULOS[moduloActivo];
-
-    setLoading(true);
-    setError('');
-    try {
-      const lista = await obtenerItemsModulo({
-        eventoId,
-        moduloEndpoint: config.endpoint,
-        token,
-      });
-      if (signalActivo.current) setItems(lista);
-    } catch (err) {
-      if (signalActivo.current) {
-        setItems([]);
-        setError(err.message || `No se pudo cargar ${config.titulo}`);
-      }
-    } finally {
-      if (signalActivo.current) setLoading(false);
-    }
-  };
 
   const cargarInvitados = async (signalActivo = { current: true }) => {
     if (!token) return;
@@ -105,11 +76,11 @@ export function DetalleEvento({ evento, token, onVolver }) {
   };
 
   useEffect(() => {
-    setModuloActivo(modulos[0] || '');
-    setItems([]);
-    setError('');
-    setMensajeExito('');
-    setErrorForm('');
+    const iniciales = obtenerModulosActivos(evento).filter((m) => CATALOGO_MODULOS[m]);
+    setModulosEvento(iniciales);
+    setModuloActivo(iniciales[0] || '');
+    setPestanaActiva('modulos');
+    setMsgModulos('');
     setMensajeInvitado('');
     setErrorInvitados('');
     setQrAbiertoId('');
@@ -124,119 +95,33 @@ export function DetalleEvento({ evento, token, onVolver }) {
     };
   }, [eventoId, token]);
 
-  useEffect(() => {
-    const signalActivo = { current: true };
-    setItems([]);
-    setError('');
-    setMensajeExito('');
-    setErrorForm('');
-    cargarModuloActual(signalActivo);
+  const handleToggleModuloEvento = async (clave) => {
+    if (!eventoId || !token) return;
+    const filtrados = modulosEvento.filter((m) => !MODULOS_NO_PERMITIDOS_EN_ENUM.has(m));
+    const nuevos = filtrados.includes(clave)
+      ? filtrados.filter((m) => m !== clave)
+      : [...filtrados, clave];
 
-    return () => {
-      signalActivo.current = false;
-    };
-  }, [eventoId, moduloActivo, token]);
-
-  const handleCrearItem = async (e) => {
-    e.preventDefault();
-    if (!nombre.trim() || !moduloActivo) return;
-
-    const config = CATALOGO_MODULOS[moduloActivo];
-    const cantidadNum = Number(cantidad) || 1;
-
-    const payload = {
-      nombre: nombre.trim(),
-      nombre_articulo: nombre.trim(),
-      cantidad_requerida: cantidadNum,
-      cantidad: cantidadNum,
-      descripcion: descripcion.trim(),
-    };
-
-    setGuardando(true);
-    setErrorForm('');
-    setMensajeExito('');
-
-    try {
-      await crearItemModulo({
-        eventoId,
-        moduloEndpoint: config.endpoint,
-        token,
-        payload,
-      });
-
-      setNombre('');
-      setCantidad('1');
-      setDescripcion('');
-      setMensajeExito('Elemento agregado correctamente.');
-      await cargarModuloActual({ current: true });
-    } catch (err) {
-      setErrorForm(err.message || 'No se pudo guardar el elemento.');
-    } finally {
-      setGuardando(false);
+    setModulosEvento(nuevos);
+    if (moduloActivo === clave && !nuevos.includes(clave)) {
+      setModuloActivo(nuevos[0] || '');
+    } else if (!moduloActivo && nuevos.length > 0) {
+      setModuloActivo(nuevos[0]);
     }
-  };
 
-  const handleCambiarEstado = async (item) => {
-    const itemId = item?._id || item?.id;
-    if (!itemId || !moduloActivo) return;
-
-    const config = CATALOGO_MODULOS[moduloActivo];
-    const nuevoEstado = obtenerSiguienteEstado(item.estado);
-
-    setAccionId(itemId);
-    setErrorForm('');
-    setMensajeExito('');
-
+    setGuardandoModulos(true);
+    setMsgModulos('');
     try {
-      const respuesta = await actualizarItemModulo({
-        eventoId,
-        moduloEndpoint: config.endpoint,
-        itemId,
+      await apiRequest(`/api/eventos/${eventoId}`, {
+        method: 'PUT',
         token,
-        payload: { estado: nuevoEstado },
+        body: { modulos_activos: nuevos },
       });
-
-      const actualizado =
-        respuesta?.item ||
-        respuesta?.insumo ||
-        respuesta?.regalo ||
-        respuesta?.data || { ...item, estado: nuevoEstado };
-
-      setItems((prev) =>
-        prev.map((actual) => ((actual._id || actual.id) === itemId ? actualizado : actual))
-      );
-      setMensajeExito(`Estado actualizado a "${actualizado.estado || nuevoEstado}".`);
-    } catch (err) {
-      setErrorForm(err.message || 'No se pudo actualizar el estado del elemento.');
+      setMsgModulos('Módulos actualizados.');
+    } catch {
+      setMsgModulos('Actualizado en la vista de esta sesión.');
     } finally {
-      setAccionId('');
-    }
-  };
-
-  const handleEliminarItem = async (item) => {
-    const itemId = item?._id || item?.id;
-    if (!itemId || !moduloActivo) return;
-
-    const config = CATALOGO_MODULOS[moduloActivo];
-
-    setAccionId(itemId);
-    setErrorForm('');
-    setMensajeExito('');
-
-    try {
-      await eliminarItemModulo({
-        eventoId,
-        moduloEndpoint: config.endpoint,
-        itemId,
-        token,
-      });
-
-      setItems((prev) => prev.filter((actual) => (actual._id || actual.id) !== itemId));
-      setMensajeExito('Elemento eliminado correctamente.');
-    } catch (err) {
-      setErrorForm(err.message || 'No se pudo eliminar el elemento.');
-    } finally {
-      setAccionId('');
+      setGuardandoModulos(false);
     }
   };
 
@@ -333,13 +218,13 @@ export function DetalleEvento({ evento, token, onVolver }) {
 
   if (!evento) return null;
 
-  const configActual = CATALOGO_MODULOS[moduloActivo];
+  const modulosVisibles = modulosEvento.filter((m) => CATALOGO_MODULOS[m]);
   const invitadosConfirmados = invitados.filter(
     (inv) => String(inv.estadoAsistencia || inv.estado || '').toLowerCase() === 'confirmado'
   );
 
   return (
-    <div style={{ marginTop: '1.5rem', padding: '1.25rem', border: '1px solid #cbd5e1', borderRadius: '12px' }}>
+    <div className="card-panel fade-up">
       <div
         style={{
           display: 'flex',
@@ -353,15 +238,16 @@ export function DetalleEvento({ evento, token, onVolver }) {
           <h2 style={{ margin: 0 }}>
             {evento.titulo || evento.mensajeBienvenida || evento.lugar || 'Celebración'}
           </h2>
-          <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#475569' }}>
-            Tipo: <strong>{evento.tipo_evento || 'personalizado'}</strong> · Slug:{' '}
-            <code>{evento.slug || '-'}</code>
+          <p className="text-muted" style={{ margin: '6px 0 0', fontSize: '0.86rem' }}>
+            <span className="badge badge-neutral">{evento.tipo_evento || 'personalizado'}</span>
+            {evento.lugar || evento.direccion ? ` · 📍 ${evento.lugar || evento.direccion}` : ''}
           </p>
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <button
             type="button"
+            className={`btn ${mostrarInvitacion ? 'btn-active' : 'btn-primary'}`}
             onClick={() => {
               setInvitadoInvitacion(null);
               setMostrarInvitacion((prev) => !prev);
@@ -369,8 +255,8 @@ export function DetalleEvento({ evento, token, onVolver }) {
           >
             {mostrarInvitacion ? 'Ocultar invitación mágica' : '✨ Ver invitación mágica'}
           </button>
-          <button type="button" onClick={onVolver}>
-            ← Volver a mis eventos
+          <button type="button" className="btn" onClick={onVolver}>
+            ← Volver
           </button>
         </div>
       </div>
@@ -387,317 +273,277 @@ export function DetalleEvento({ evento, token, onVolver }) {
         />
       )}
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '1rem' }}>
-        {modulos.map((clave) => {
-          const info = CATALOGO_MODULOS[clave];
-          const seleccionado = moduloActivo === clave;
-          return (
-            <button
-              key={clave}
-              onClick={() => setModuloActivo(clave)}
-              style={{
-                fontWeight: seleccionado ? 'bold' : 'normal',
-                outline: seleccionado ? '2px solid #4f46e5' : 'none',
-              }}
-            >
-              {info.emoji} {info.titulo}
-            </button>
-          );
-        })}
-      </div>
-
-      {configActual && (
-        <form
-          onSubmit={handleCrearItem}
-          style={{
-            marginTop: '1.25rem',
-            padding: '1rem',
-            backgroundColor: '#f8fafc',
-            borderRadius: '10px',
-            border: '1px solid #e2e8f0',
-            display: 'grid',
-            gap: '10px',
-          }}
-        >
-          <strong>Agregar a {configActual.titulo}</strong>
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-            <input
-              type="text"
-              placeholder="Nombre (ej. Carbón, Mamadera...)"
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-              required
-              style={{ flex: '2 1 200px', padding: '8px' }}
-            />
-            <input
-              type="number"
-              min="1"
-              placeholder="Cant."
-              value={cantidad}
-              onChange={(e) => setCantidad(e.target.value)}
-              style={{ width: '90px', padding: '8px' }}
-            />
-          </div>
-
-          <input
-            type="text"
-            placeholder="Descripción o detalle (opcional)"
-            value={descripcion}
-            onChange={(e) => setDescripcion(e.target.value)}
-            style={{ padding: '8px' }}
-          />
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <button type="submit" disabled={guardando}>
-              {guardando ? 'Guardando...' : 'Guardar elemento'}
-            </button>
-            {mensajeExito && <span style={{ color: '#15803d', fontSize: '14px' }}>{mensajeExito}</span>}
-            {errorForm && <span style={{ color: 'crimson', fontSize: '14px' }}>{errorForm}</span>}
-          </div>
-        </form>
-      )}
-
-      <div style={{ marginTop: '1.25rem' }}>
-        {!moduloActivo && <p>Este evento aún no tiene módulos configurados.</p>}
-        {loading && <p>Cargando elementos del módulo...</p>}
-        {error && <p style={{ color: 'crimson' }}>{error}</p>}
-
-        {!loading && !error && moduloActivo && items.length === 0 && (
-          <p style={{ color: '#64748b' }}>No hay registros en este módulo todavía.</p>
-        )}
-
-        {!loading && !error && items.length > 0 && (
-          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '8px' }}>
-            {items.map((item, idx) => {
-              const itemId = item._id || item.id || idx;
-              const ocupado = accionId === itemId;
-              const estadoActual = item.estado || 'pendiente';
-              const siguienteEstado = obtenerSiguienteEstado(estadoActual);
-
-              return (
-                <li
-                  key={itemId}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '10px',
-                    padding: '10px 12px',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: '8px',
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <div>
-                    <strong>{item.nombre || item.nombre_articulo || item.titulo || `Ítem #${idx + 1}`}</strong>
-                    {item.cantidad_requerida ? ` (Cant: ${item.cantidad_requerida})` : ''}
-                    {' — '}
-                    <span>Estado: <strong>{estadoActual}</strong></span>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button
-                      type="button"
-                      disabled={ocupado}
-                      onClick={() => handleCambiarEstado(item)}
-                    >
-                      {ocupado ? 'Procesando...' : `Marcar ${siguienteEstado}`}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={ocupado}
-                      onClick={() => handleEliminarItem(item)}
-                      style={{ color: 'crimson' }}
-                    >
-                      Eliminar
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-
-      {/* Sección de Invitados */}
       <div
         style={{
-          marginTop: '1.75rem',
-          paddingTop: '1.25rem',
-          borderTop: '1px solid #cbd5e1',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '8px',
+          marginTop: '1.25rem',
+          paddingBottom: '12px',
+          borderBottom: '1px solid var(--border-soft)',
         }}
       >
-        <h3 style={{ margin: '0 0 10px 0' }}>Invitados ({invitados.length})</h3>
-
-        <form
-          onSubmit={handleCrearInvitado}
-          style={{
-            padding: '1rem',
-            backgroundColor: '#f8fafc',
-            borderRadius: '10px',
-            border: '1px solid #e2e8f0',
-            display: 'grid',
-            gap: '8px',
-            marginBottom: '1rem',
-          }}
+        <button
+          type="button"
+          className={`btn ${pestanaActiva === 'modulos' ? 'btn-active' : ''}`}
+          onClick={() => setPestanaActiva('modulos')}
         >
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-            <input
-              type="text"
-              placeholder="Nombre del invitado"
-              value={nombreInvitado}
-              onChange={(e) => setNombreInvitado(e.target.value)}
-              required
-              style={{ flex: '2 1 180px', padding: '8px' }}
-            />
-            <input
-              type="email"
-              placeholder="Correo del invitado"
-              value={correoInvitado}
-              onChange={(e) => setCorreoInvitado(e.target.value)}
-              required
-              style={{ flex: '2 1 180px', padding: '8px' }}
-            />
-          </div>
+          📦 Módulos ({modulosVisibles.length})
+        </button>
+        <button
+          type="button"
+          className={`btn ${pestanaActiva === 'invitados' ? 'btn-active' : ''}`}
+          onClick={() => setPestanaActiva('invitados')}
+        >
+          👥 Invitados ({invitados.length})
+        </button>
+        <button
+          type="button"
+          className={`btn ${pestanaActiva === 'checkin' ? 'btn-active' : ''}`}
+          onClick={() => setPestanaActiva('checkin')}
+        >
+          🎟️ Check-in QR
+        </button>
+      </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <button type="submit" disabled={guardandoInvitado}>
-              {guardandoInvitado ? 'Agregando...' : 'Agregar invitado'}
-            </button>
-            {mensajeInvitado && (
-              <span style={{ color: '#15803d', fontSize: '14px' }}>{mensajeInvitado}</span>
-            )}
-            {errorInvitados && (
-              <span style={{ color: 'crimson', fontSize: '14px' }}>{errorInvitados}</span>
-            )}
-          </div>
-        </form>
+      {pestanaActiva === 'modulos' && (
+        <div style={{ marginTop: '1.15rem', display: 'grid', gap: '1.15rem' }}>
+          <div className="card-subtle">
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '8px',
+                flexWrap: 'wrap',
+                marginBottom: '8px',
+              }}
+            >
+              <strong style={{ fontSize: '0.9rem' }}>🎛️ Módulos de esta celebración</strong>
+              <span className="text-muted" style={{ fontSize: '0.78rem' }}>
+                {guardandoModulos ? 'Guardando...' : msgModulos || 'Toca para activar o quitar'}
+              </span>
+            </div>
 
-        {loadingInvitados && <p>Cargando invitados...</p>}
-
-        {!loadingInvitados && invitados.length === 0 && (
-          <p style={{ color: '#64748b' }}>Aún no hay invitados registrados.</p>
-        )}
-
-        {!loadingInvitados && invitados.length > 0 && (
-          <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '8px' }}>
-            {invitados.map((inv, idx) => {
-              const invitadoId = inv._id || inv.id || idx;
-              const ocupado = accionInvitadoId === invitadoId;
-              const estadoActual = inv.estadoAsistencia || inv.estado || 'pendiente';
-              const esConfirmado = String(estadoActual).toLowerCase() === 'confirmado';
-              const proxEstado = siguienteEstadoInvitado(estadoActual);
-              const mostrarQr = qrAbiertoId === invitadoId;
-
-              const valorQr = JSON.stringify({
-                eventoId,
-                slug: evento.slug || '',
-                invitadoId: inv._id || inv.id || null,
-                tokenAcceso: inv.tokenAcceso || null,
-                estadoAsistencia: estadoActual,
-              });
-
-              return (
-                <li
-                  key={invitadoId}
-                  style={{
-                    padding: '10px 12px',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: '8px',
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '10px',
-                      flexWrap: 'wrap',
-                    }}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              {todasLasClaves.map((clave) => {
+                const info = CATALOGO_MODULOS[clave];
+                const activa = modulosVisibles.includes(clave);
+                return (
+                  <button
+                    key={clave}
+                    type="button"
+                    className={`btn ${activa ? 'btn-active' : ''}`}
+                    style={{ padding: '0.42rem 0.75rem', fontSize: '0.8rem' }}
+                    onClick={() => handleToggleModuloEvento(clave)}
                   >
-                    <div>
-                      <strong>{inv.nombre || inv.correo || `Invitado #${idx + 1}`}</strong>
-                      {inv.correo && (
-                        <span style={{ color: '#475569', fontSize: '14px' }}> · {inv.correo}</span>
-                      )}
-                      {' — '}
-                      <span>
-                        Estado: <strong>{estadoActual}</strong>
-                      </span>
-                    </div>
+                    <span>{activa ? '✓' : '+'}</span>
+                    <span>
+                      {info.emoji} {info.titulo}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        disabled={ocupado}
-                        onClick={() => handleCambiarEstadoInvitado(inv)}
-                      >
-                        {ocupado ? 'Procesando...' : `Marcar ${proxEstado}`}
-                      </button>
+          {modulosVisibles.length > 0 ? (
+            <>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                {modulosVisibles.map((clave) => {
+                  const info = CATALOGO_MODULOS[clave];
+                  const seleccionado = moduloActivo === clave;
+                  return (
+                    <button
+                      key={clave}
+                      type="button"
+                      className={`btn ${seleccionado ? 'btn-primary' : ''}`}
+                      onClick={() => setModuloActivo(clave)}
+                    >
+                      {info.emoji} {info.titulo}
+                    </button>
+                  );
+                })}
+              </div>
 
-                      {esConfirmado && (
-                        <button
-                          type="button"
-                          onClick={() => setQrAbiertoId(mostrarQr ? '' : invitadoId)}
-                        >
-                          {mostrarQr ? 'Ocultar QR' : 'Ver QR acceso'}
-                        </button>
-                      )}
+              {moduloActivo && (
+                <GestorModuloEvento
+                  eventoId={eventoId}
+                  moduloClave={moduloActivo}
+                  token={token}
+                  invitadosConfirmados={invitadosConfirmados}
+                />
+              )}
+            </>
+          ) : (
+            <p className="text-muted">Activa al menos un módulo arriba para gestionar su contenido.</p>
+          )}
+        </div>
+      )}
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setInvitadoInvitacion(inv);
-                          setMostrarInvitacion(true);
-                        }}
-                      >
-                        Invitación mágica
-                      </button>
+      {pestanaActiva === 'invitados' && (
+        <div style={{ marginTop: '1.15rem' }}>
+          <form
+            onSubmit={handleCrearInvitado}
+            className="card-subtle"
+            style={{ display: 'grid', gap: '10px', marginBottom: '1rem' }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              <input
+                type="text"
+                className="input-control"
+                placeholder="Nombre del invitado"
+                value={nombreInvitado}
+                onChange={(e) => setNombreInvitado(e.target.value)}
+                required
+                style={{ flex: '2 1 180px' }}
+              />
+              <input
+                type="email"
+                className="input-control"
+                placeholder="Correo del invitado"
+                value={correoInvitado}
+                onChange={(e) => setCorreoInvitado(e.target.value)}
+                required
+                style={{ flex: '2 1 180px' }}
+              />
+            </div>
 
-                      <button
-                        type="button"
-                        disabled={ocupado}
-                        onClick={() => handleEliminarInvitado(inv)}
-                        style={{ color: 'crimson' }}
-                      >
-                        Eliminar
-                      </button>
-                    </div>
-                  </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <button type="submit" className="btn btn-primary" disabled={guardandoInvitado}>
+                {guardandoInvitado ? 'Agregando...' : 'Agregar invitado'}
+              </button>
+              {mensajeInvitado && <span className="msg-ok">{mensajeInvitado}</span>}
+              {errorInvitados && <span className="msg-error">{errorInvitados}</span>}
+            </div>
+          </form>
 
-                  {mostrarQr && (
+          {loadingInvitados && <p className="text-muted">Cargando invitados...</p>}
+
+          {!loadingInvitados && invitados.length === 0 && (
+            <p className="text-muted">Aún no hay invitados registrados.</p>
+          )}
+
+          {!loadingInvitados && invitados.length > 0 && (
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '8px' }}>
+              {invitados.map((inv, idx) => {
+                const invitadoId = inv._id || inv.id || idx;
+                const ocupado = accionInvitadoId === invitadoId;
+                const estadoActual = inv.estadoAsistencia || inv.estado || 'pendiente';
+                const esConfirmado = String(estadoActual).toLowerCase() === 'confirmado';
+                const proxEstado = siguienteEstadoInvitado(estadoActual);
+                const mostrarQr = qrAbiertoId === invitadoId;
+
+                const valorQr = `${String(inv.correo || '').trim().toLowerCase()}|${eventoId}`;
+
+                return (
+                  <li key={invitadoId} className="card-subtle" style={{ padding: '12px 14px' }}>
                     <div
                       style={{
-                        marginTop: '10px',
-                        paddingTop: '10px',
-                        borderTop: '1px dashed #cbd5e1',
                         display: 'flex',
+                        justifyContent: 'space-between',
                         alignItems: 'center',
-                        gap: '14px',
+                        gap: '10px',
                         flexWrap: 'wrap',
                       }}
                     >
-                      <QRCodeSVG value={valorQr} size={104} />
-                      <div style={{ fontSize: '13px', color: '#334155' }}>
-                        <p style={{ margin: '0 0 4px 0' }}>
-                          <strong>Acceso confirmado para {inv.nombre}</strong>
-                        </p>
-                        <p style={{ margin: 0, color: '#64748b' }}>
-                          Código de pase generado para ingresar al evento.
-                        </p>
+                      <div>
+                        <strong>{inv.nombre || inv.correo || `Invitado #${idx + 1}`}</strong>
+                        {inv.correo && (
+                          <span className="text-muted" style={{ fontSize: '0.88rem' }}>
+                            {' '}
+                            · {inv.correo}
+                          </span>
+                        )}
+                        {' · '}
+                        <span className={claseBadgeEstado(estadoActual)}>{estadoActual}</span>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={ocupado}
+                          onClick={() => handleCambiarEstadoInvitado(inv)}
+                        >
+                          {ocupado ? 'Procesando...' : `Marcar ${proxEstado}`}
+                        </button>
+
+                        {esConfirmado && (
+                          <button
+                            type="button"
+                            className={`btn ${mostrarQr ? 'btn-active' : ''}`}
+                            onClick={() => setQrAbiertoId(mostrarQr ? '' : invitadoId)}
+                          >
+                            {mostrarQr ? 'Ocultar QR' : 'Ver QR acceso'}
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => {
+                            setInvitadoInvitacion(inv);
+                            setMostrarInvitacion(true);
+                          }}
+                        >
+                          Invitación mágica
+                        </button>
+
+                        <button
+                          type="button"
+                          className="btn btn-danger"
+                          disabled={ocupado}
+                          onClick={() => handleEliminarInvitado(inv)}
+                        >
+                          Eliminar
+                        </button>
                       </div>
                     </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
 
-      {/* Control de Acceso (Check-in QR) */}
-      <ControlAccesoQr eventoId={eventoId} invitadosConfirmados={invitadosConfirmados} />
+                    {mostrarQr && (
+                      <div
+                        style={{
+                          marginTop: '12px',
+                          paddingTop: '12px',
+                          borderTop: '1px dashed var(--border-strong)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '14px',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <div
+                          style={{
+                            backgroundColor: '#ffffff',
+                            padding: '8px',
+                            borderRadius: '10px',
+                            border: '1px solid var(--border-soft)',
+                          }}
+                        >
+                          <QRCodeSVG value={valorQr} size={104} />
+                        </div>
+                        <div style={{ fontSize: '0.86rem' }}>
+                          <p style={{ margin: '0 0 4px 0' }}>
+                            <strong>Acceso confirmado para {inv.nombre}</strong>
+                          </p>
+                          <p className="text-muted" style={{ margin: 0 }}>
+                            Código de pase generado para ingresar al evento.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {pestanaActiva === 'checkin' && (
+        <ControlAccesoQr eventoId={eventoId} invitadosConfirmados={invitadosConfirmados} />
+      )}
     </div>
   );
 }

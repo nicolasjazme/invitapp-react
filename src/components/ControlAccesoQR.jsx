@@ -6,7 +6,7 @@ export function ControlAccesoQr({ eventoId, invitadosConfirmados = [] }) {
   const [verificando, setVerificando] = useState(false);
   const [contadorIngresos, setContadorIngresos] = useState(0);
   const [ingresosLog, setIngresosLog] = useState([]);
-  const [alertaCheckin, setAlertaCheckin] = useState(null); // { tipo: 'ok' | 'error' | 'warn', texto: '' }
+  const [alertaCheckin, setAlertaCheckin] = useState(null);
   const [camaraActiva, setCamaraActiva] = useState(false);
   const [errorCamara, setErrorCamara] = useState('');
 
@@ -29,8 +29,8 @@ export function ControlAccesoQr({ eventoId, invitadosConfirmados = [] }) {
       setContadorIngresos((prev) => prev + 1);
       const nuevoIngreso = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        nombre: body?.nombre || 'Invitado',
-        correo: body?.correo || '',
+        nombre: body?.nombre || body?.invitado?.nombre || 'Invitado',
+        correo: body?.correo || body?.invitado?.correo || '',
         hora: new Date().toLocaleTimeString(),
       };
       setIngresosLog((prev) => [nuevoIngreso, ...prev]);
@@ -39,18 +39,19 @@ export function ControlAccesoQr({ eventoId, invitadosConfirmados = [] }) {
         texto: `¡Adelante! Ingreso registrado para ${nuevoIngreso.nombre}.`,
       });
     } catch (err) {
+      const mensajeServidor = err?.data?.mensaje || err?.message;
       if (err?.status === 409) {
         const horaOrig = err?.data?.horaOriginal
           ? new Date(err.data.horaOriginal).toLocaleTimeString()
           : 'anteriormente';
         setAlertaCheckin({
           tipo: 'error',
-          texto: `¡Acceso denegado! Este ticket ya fue utilizado a las ${horaOrig}.`,
+          texto: mensajeServidor || `¡Acceso denegado! Este ticket ya fue utilizado a las ${horaOrig}.`,
         });
       } else {
         setAlertaCheckin({
           tipo: 'warn',
-          texto: err?.message || 'Código inválido o problema al verificar el ticket.',
+          texto: mensajeServidor || 'Código inválido o problema al verificar el ticket.',
         });
       }
     } finally {
@@ -78,7 +79,7 @@ export function ControlAccesoQr({ eventoId, invitadosConfirmados = [] }) {
     } catch (err) {
       setErrorCamara(
         err?.message ||
-          'No se pudo iniciar la cámara. Puedes usar la prueba manual con el JSON del QR.'
+          'No se pudo iniciar la cámara. Puedes usar el selector de invitados confirmados o pegar el código.'
       );
       setCamaraActiva(false);
     }
@@ -109,8 +110,8 @@ export function ControlAccesoQr({ eventoId, invitadosConfirmados = [] }) {
     <div
       style={{
         marginTop: '1.75rem',
-        paddingTop: '1.25rem',
-        borderTop: '1px solid #cbd5e1',
+        paddingTop: '1.35rem',
+        borderTop: '1px solid var(--border-soft)',
       }}
     >
       <div
@@ -124,47 +125,20 @@ export function ControlAccesoQr({ eventoId, invitadosConfirmados = [] }) {
         }}
       >
         <h3 style={{ margin: 0 }}>🎟️ Control de Acceso (Check-in)</h3>
-        <span
-          style={{
-            padding: '6px 12px',
-            borderRadius: '999px',
-            backgroundColor: '#ecfeff',
-            border: '1px solid #a5f3fc',
-            fontWeight: 'bold',
-            fontSize: '13px',
-          }}
-        >
-          Ingresados: {contadorIngresos}
-        </span>
+        <span className="badge badge-neutral">Ingresados: {contadorIngresos}</span>
       </div>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-          gap: '14px',
-        }}
-      >
-        {/* Columna 1: Cámara + validación manual */}
-        <div
-          style={{
-            padding: '1rem',
-            borderRadius: '12px',
-            border: '1px solid #e2e8f0',
-            backgroundColor: '#f8fafc',
-            display: 'grid',
-            gap: '10px',
-          }}
-        >
+      <div className="grid-cards">
+        <div className="card-subtle" style={{ display: 'grid', gap: '10px' }}>
           <strong>Escáner y validación de ticket</strong>
 
           <div
             id={contenedorId}
             style={{
               minHeight: '140px',
-              borderRadius: '10px',
-              backgroundColor: '#fff',
-              border: '1px dashed #cbd5e1',
+              borderRadius: '12px',
+              backgroundColor: '#f8fafc',
+              border: '1px dashed var(--border-strong)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -172,7 +146,7 @@ export function ControlAccesoQr({ eventoId, invitadosConfirmados = [] }) {
             }}
           >
             {!camaraActiva && (
-              <span style={{ fontSize: '12px', color: '#64748b' }}>
+              <span className="text-muted" style={{ fontSize: '0.82rem' }}>
                 Cámara detenida
               </span>
             )}
@@ -180,26 +154,37 @@ export function ControlAccesoQr({ eventoId, invitadosConfirmados = [] }) {
 
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             {!camaraActiva ? (
-              <button type="button" onClick={iniciarCamara}>
+              <button type="button" className="btn btn-primary" onClick={iniciarCamara}>
                 ▶ Iniciar cámara
               </button>
             ) : (
-              <button type="button" onClick={detenerCamara}>
+              <button type="button" className="btn btn-danger" onClick={detenerCamara}>
                 ■ Detener cámara
               </button>
             )}
           </div>
 
           {errorCamara && (
-            <p style={{ margin: 0, fontSize: '12px', color: '#b45309' }}>{errorCamara}</p>
+            <p className="msg-warn" style={{ margin: 0 }}>
+              {errorCamara}
+            </p>
           )}
 
           {invitadosConfirmados.length > 0 && (
             <div>
-              <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px' }}>
+              <label
+                className="text-muted"
+                style={{
+                  display: 'block',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  marginBottom: '4px',
+                }}
+              >
                 Cargar pase de invitado confirmado:
               </label>
               <select
+                className="input-control"
                 defaultValue=""
                 onChange={(e) => {
                   const inv = invitadosConfirmados.find(
@@ -207,16 +192,10 @@ export function ControlAccesoQr({ eventoId, invitadosConfirmados = [] }) {
                   );
                   if (inv) {
                     setCodigoManual(
-                      JSON.stringify({
-                        eventoId,
-                        invitadoId: inv._id || inv.id || null,
-                        tokenAcceso: inv.tokenAcceso || null,
-                        correo: inv.correo || '',
-                      })
+                      `${String(inv.correo || '').trim().toLowerCase()}|${eventoId}`
                     );
                   }
                 }}
-                style={{ width: '100%', padding: '6px' }}
               >
                 <option value="">-- Seleccionar invitado confirmado --</option>
                 {invitadosConfirmados.map((inv, i) => {
@@ -240,60 +219,57 @@ export function ControlAccesoQr({ eventoId, invitadosConfirmados = [] }) {
           >
             <input
               type="text"
-              placeholder="Pegar o escribir qr_data para validar"
+              className="input-control"
+              placeholder="Ej. correo@invitado.com|ID_EVENTO"
               value={codigoManual}
               onChange={(e) => setCodigoManual(e.target.value)}
-              style={{ padding: '8px' }}
             />
-            <button type="submit" disabled={verificando}>
+            <button type="submit" className="btn btn-success" disabled={verificando}>
               {verificando ? 'Verificando...' : 'Validar ticket'}
             </button>
           </form>
 
           {alertaCheckin && (
             <p
-              style={{
-                margin: 0,
-                fontSize: '13px',
-                fontWeight: 'bold',
-                color:
-                  alertaCheckin.tipo === 'ok'
-                    ? '#15803d'
-                    : alertaCheckin.tipo === 'error'
-                      ? 'crimson'
-                      : '#b45309',
-              }}
+              className={
+                alertaCheckin.tipo === 'ok'
+                  ? 'msg-ok'
+                  : alertaCheckin.tipo === 'error'
+                    ? 'msg-error'
+                    : 'msg-warn'
+              }
+              style={{ margin: 0 }}
             >
               {alertaCheckin.texto}
             </p>
           )}
         </div>
 
-        {/* Columna 2: Log de últimos ingresos */}
-        <div
-          style={{
-            padding: '1rem',
-            borderRadius: '12px',
-            border: '1px solid #e2e8f0',
-            backgroundColor: '#f8fafc',
-          }}
-        >
+        <div className="card-subtle">
           <strong>Últimos ingresos</strong>
           {ingresosLog.length === 0 ? (
-            <p style={{ fontSize: '13px', color: '#64748b', marginTop: '10px' }}>
+            <p className="text-muted" style={{ fontSize: '0.86rem', marginTop: '10px' }}>
               Aún no se han registrado ingresos.
             </p>
           ) : (
-            <ul style={{ listStyle: 'none', padding: 0, margin: '10px 0 0 0', display: 'grid', gap: '8px' }}>
+            <ul
+              style={{
+                listStyle: 'none',
+                padding: 0,
+                margin: '10px 0 0 0',
+                display: 'grid',
+                gap: '8px',
+              }}
+            >
               {ingresosLog.map((reg) => (
                 <li
                   key={reg.id}
                   style={{
                     padding: '8px 10px',
-                    borderRadius: '8px',
-                    backgroundColor: '#fff',
-                    border: '1px solid #e2e8f0',
-                    fontSize: '13px',
+                    borderRadius: '10px',
+                    backgroundColor: '#ffffff',
+                    border: '1px solid var(--border-soft)',
+                    fontSize: '0.86rem',
                     display: 'flex',
                     justifyContent: 'space-between',
                     gap: '8px',
@@ -301,9 +277,11 @@ export function ControlAccesoQr({ eventoId, invitadosConfirmados = [] }) {
                 >
                   <div>
                     <strong>✅ {reg.nombre}</strong>
-                    {reg.correo && <span style={{ color: '#64748b' }}> ({reg.correo})</span>}
+                    {reg.correo && <span className="text-muted"> ({reg.correo})</span>}
                   </div>
-                  <span style={{ color: '#64748b', fontSize: '12px' }}>{reg.hora}</span>
+                  <span className="text-muted" style={{ fontSize: '0.78rem' }}>
+                    {reg.hora}
+                  </span>
                 </li>
               ))}
             </ul>

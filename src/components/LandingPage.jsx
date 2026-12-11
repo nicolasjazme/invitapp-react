@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { apiRequest } from '../services/api';
 
 const DEMOS_INVITACION = {
   baby: {
@@ -44,9 +45,19 @@ export function LandingPage({
   onSubmitLogin,
   loadingLogin,
   error,
+  modoAuthInicial = 'login',
+  onRegistroExitoso,
 }) {
   const [tabDemo, setTabDemo] = useState('baby');
   const [estadoDemo, setEstadoDemo] = useState('');
+  const [modoAuth, setModoAuth] = useState(modoAuthInicial); // 'login' | 'registro'
+
+  const [nombreReg, setNombreReg] = useState('');
+  const [correoReg, setCorreoReg] = useState('');
+  const [contrasenaReg, setContrasenaReg] = useState('');
+  const [registrando, setRegistrando] = useState(false);
+  const [errorReg, setErrorReg] = useState('');
+  const [exitoReg, setExitoReg] = useState('');
 
   const demo = DEMOS_INVITACION[tabDemo] || DEMOS_INVITACION.baby;
 
@@ -55,9 +66,58 @@ export function LandingPage({
     setEstadoDemo('');
   };
 
+  const irASeccionAuth = (nuevoModo) => {
+    setModoAuth(nuevoModo);
+    setErrorReg('');
+    setExitoReg('');
+    const el = document.getElementById('acceso-anfitrion');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const handleRegistro = async (e) => {
+    e.preventDefault();
+    if (!nombreReg.trim() || !correoReg.trim() || !contrasenaReg.trim()) return;
+
+    setRegistrando(true);
+    setErrorReg('');
+    setExitoReg('');
+
+    try {
+      const data = await apiRequest('/api/usuarios/registro', {
+        method: 'POST',
+        body: {
+          nombre: nombreReg.trim(),
+          correo: correoReg.trim(),
+          contrasena: contrasenaReg,
+          rol: 'anfitrion',
+        },
+      });
+
+      if (data?.token && data?.usuario && typeof onRegistroExitoso === 'function') {
+        onRegistroExitoso(data);
+        return;
+      }
+
+      onChangeCorreo(correoReg.trim());
+      onChangeContrasena(contrasenaReg);
+      setNombreReg('');
+      setCorreoReg('');
+      setContrasenaReg('');
+      setExitoReg('¡Cuenta creada con éxito! Ya puedes iniciar sesión.');
+      setModoAuth('login');
+    } catch (err) {
+      setErrorReg(
+        err.message ||
+          'No se pudo completar el registro en este momento. Verifica la conexión o intenta iniciar sesión.'
+      );
+    } finally {
+      setRegistrando(false);
+    }
+  };
+
   return (
     <div className="fade-up" style={{ display: 'grid', gap: '2rem' }}>
-      {/* Hero + 3 pasos */}
+      {/* Hero + CTA Login / Inscribirse + 3 pasos */}
       <section className="card-panel">
         <span className="badge badge-neutral" style={{ marginBottom: '10px' }}>
           🎉 INVITACIONES DIGITALES E INTERACTIVAS
@@ -65,10 +125,23 @@ export function LandingPage({
         <h2 style={{ margin: '0 0 10px 0', fontSize: '1.85rem', letterSpacing: '-0.02em' }}>
           Organiza tu evento y sorprende a tus invitados con Invitapp
         </h2>
-        <p className="text-muted" style={{ margin: '0 0 1.5rem 0', lineHeight: 1.6 }}>
+        <p className="text-muted" style={{ margin: '0 0 1.25rem 0', lineHeight: 1.6 }}>
           Crea invitaciones con enlace único, recibe confirmaciones en tiempo real y coordina listas
           de regalos sin duplicados ni complicaciones.
         </p>
+
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => irASeccionAuth('registro')}
+          >
+            ✨ Inscribirme gratis
+          </button>
+          <button type="button" className="btn" onClick={() => irASeccionAuth('login')}>
+            Ya tengo cuenta · Iniciar sesión
+          </button>
+        </div>
 
         <div className="grid-cards">
           <div className="card-subtle">
@@ -252,40 +325,115 @@ export function LandingPage({
         </div>
       </section>
 
-      {/* Formulario de inicio de sesión */}
+      {/* Tarjeta de Acceso: Iniciar sesión o Inscribirse */}
       <section
-        id="login-anfitrion"
+        id="acceso-anfitrion"
         className="card-panel"
         style={{ maxWidth: '460px', width: '100%', margin: '0 auto' }}
       >
-        <h3 style={{ margin: '0 0 14px 0', textAlign: 'center', fontSize: '1.3rem' }}>
-          Iniciar sesión como anfitrión
-        </h3>
-        <form
-          onSubmit={onSubmitLogin}
-          style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: '8px',
+            marginBottom: '16px',
+          }}
         >
-          <input
-            type="email"
-            className="input-control"
-            placeholder="Correo"
-            value={correo}
-            onChange={(e) => onChangeCorreo(e.target.value)}
-            required
-          />
-          <input
-            type="password"
-            className="input-control"
-            placeholder="Contraseña"
-            value={contrasena}
-            onChange={(e) => onChangeContrasena(e.target.value)}
-            required
-          />
-          <button type="submit" className="btn btn-primary" disabled={loadingLogin}>
-            {loadingLogin ? 'Conectando...' : 'Iniciar sesión'}
+          <button
+            type="button"
+            className={`btn ${modoAuth === 'login' ? 'btn-active' : ''}`}
+            onClick={() => setModoAuth('login')}
+          >
+            Iniciar sesión
           </button>
-          {error && <p className="msg-error" style={{ margin: 0 }}>{error}</p>}
-        </form>
+          <button
+            type="button"
+            className={`btn ${modoAuth === 'registro' ? 'btn-active' : ''}`}
+            onClick={() => setModoAuth('registro')}
+          >
+            ✨ Inscribirse
+          </button>
+        </div>
+
+        {modoAuth === 'login' ? (
+          <>
+            <h3 style={{ margin: '0 0 14px 0', textAlign: 'center', fontSize: '1.25rem' }}>
+              Iniciar sesión como anfitrión
+            </h3>
+            {exitoReg && (
+              <p className="msg-ok" style={{ textAlign: 'center', margin: '0 0 12px 0' }}>
+                {exitoReg}
+              </p>
+            )}
+            <form
+              onSubmit={onSubmitLogin}
+              style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
+            >
+              <input
+                type="email"
+                className="input-control"
+                placeholder="Correo electrónico"
+                value={correo}
+                onChange={(e) => onChangeCorreo(e.target.value)}
+                required
+              />
+              <input
+                type="password"
+                className="input-control"
+                placeholder="Contraseña"
+                value={contrasena}
+                onChange={(e) => onChangeContrasena(e.target.value)}
+                required
+              />
+              <button type="submit" className="btn btn-primary" disabled={loadingLogin}>
+                {loadingLogin ? 'Conectando...' : 'Iniciar sesión'}
+              </button>
+              {error && <p className="msg-error" style={{ margin: 0 }}>{error}</p>}
+            </form>
+          </>
+        ) : (
+          <>
+            <h3 style={{ margin: '0 0 6px 0', textAlign: 'center', fontSize: '1.25rem' }}>
+              Crear cuenta en Invitapp
+            </h3>
+            <p className="text-muted" style={{ margin: '0 0 14px 0', textAlign: 'center', fontSize: '0.84rem' }}>
+              Regístrate gratis para crear y compartir tus celebraciones.
+            </p>
+            <form
+              onSubmit={handleRegistro}
+              style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+            >
+              <input
+                type="text"
+                className="input-control"
+                placeholder="Tu nombre completo"
+                value={nombreReg}
+                onChange={(e) => setNombreReg(e.target.value)}
+                required
+              />
+              <input
+                type="email"
+                className="input-control"
+                placeholder="Tu correo electrónico"
+                value={correoReg}
+                onChange={(e) => setCorreoReg(e.target.value)}
+                required
+              />
+              <input
+                type="password"
+                className="input-control"
+                placeholder="Crea una contraseña"
+                value={contrasenaReg}
+                onChange={(e) => setContrasenaReg(e.target.value)}
+                required
+              />
+              <button type="submit" className="btn btn-primary" disabled={registrando}>
+                {registrando ? 'Creando cuenta...' : '✨ Registrarme ahora'}
+              </button>
+              {errorReg && <p className="msg-error" style={{ margin: 0 }}>{errorReg}</p>}
+            </form>
+          </>
+        )}
       </section>
     </div>
   );
