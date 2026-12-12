@@ -12,7 +12,12 @@ import { ControlAccesoQr } from './ControlAccesoQr';
 import { GestorModuloEvento } from './GestorModuloEvento';
 import { InvitacionMagica } from './InvitacionMagica';
 
-const MODULOS_NO_PERMITIDOS_EN_ENUM = new Set(['asistencia', 'incidencias', 'checkin', 'check_in']);
+const MODULOS_NO_PERMITIDOS_EN_ENUM = new Set([
+  'asistencia',
+  'incidencias',
+  'checkin',
+  'check_in',
+]);
 
 function siguienteEstadoInvitado(estadoActual) {
   const normalizado = String(estadoActual || 'pendiente').toLowerCase();
@@ -95,18 +100,22 @@ export function DetalleEvento({ evento, token, onVolver }) {
     };
   }, [eventoId, token]);
 
+  if (!evento) return null;
+
   const handleToggleModuloEvento = async (clave) => {
     if (!eventoId || !token) return;
     const filtrados = modulosEvento.filter((m) => !MODULOS_NO_PERMITIDOS_EN_ENUM.has(m));
-    const nuevos = filtrados.includes(clave)
+    const yaEstabaActivo = filtrados.includes(clave);
+    const nuevos = yaEstabaActivo
       ? filtrados.filter((m) => m !== clave)
       : [...filtrados, clave];
 
     setModulosEvento(nuevos);
-    if (moduloActivo === clave && !nuevos.includes(clave)) {
+
+    if (!yaEstabaActivo) {
+      setModuloActivo(clave);
+    } else if (moduloActivo === clave) {
       setModuloActivo(nuevos[0] || '');
-    } else if (!moduloActivo && nuevos.length > 0) {
-      setModuloActivo(nuevos[0]);
     }
 
     setGuardandoModulos(true);
@@ -117,9 +126,11 @@ export function DetalleEvento({ evento, token, onVolver }) {
         token,
         body: { modulos_activos: nuevos },
       });
-      setMsgModulos('Módulos actualizados.');
+      setMsgModulos(
+        yaEstabaActivo ? 'Módulo desactivado.' : 'Módulo activado y listo para usar.'
+      );
     } catch {
-      setMsgModulos('Actualizado en la vista de esta sesión.');
+      setMsgModulos('Activado en esta sesión.');
     } finally {
       setGuardandoModulos(false);
     }
@@ -216,8 +227,6 @@ export function DetalleEvento({ evento, token, onVolver }) {
     }
   };
 
-  if (!evento) return null;
-
   const modulosVisibles = modulosEvento.filter((m) => CATALOGO_MODULOS[m]);
   const invitadosConfirmados = invitados.filter(
     (inv) => String(inv.estadoAsistencia || inv.estado || '').toLowerCase() === 'confirmado'
@@ -235,7 +244,7 @@ export function DetalleEvento({ evento, token, onVolver }) {
         }}
       >
         <div>
-          <h2 style={{ margin: 0 }}>
+          <h2 style={{ margin: 0, fontWeight: 900, letterSpacing: '-0.02em' }}>
             {evento.titulo || evento.mensajeBienvenida || evento.lugar || 'Celebración'}
           </h2>
           <p className="text-muted" style={{ margin: '6px 0 0', fontSize: '0.86rem' }}>
@@ -262,15 +271,17 @@ export function DetalleEvento({ evento, token, onVolver }) {
       </div>
 
       {mostrarInvitacion && (
-        <InvitacionMagica
-          evento={evento}
-          invitadoSeleccionado={invitadoInvitacion}
-          token={token}
-          onCerrar={() => {
-            setMostrarInvitacion(false);
-            setInvitadoInvitacion(null);
-          }}
-        />
+        <div style={{ marginTop: '1rem' }}>
+          <InvitacionMagica
+            evento={evento}
+            invitadoSeleccionado={invitadoInvitacion}
+            token={token}
+            onCerrar={() => {
+              setMostrarInvitacion(false);
+              setInvitadoInvitacion(null);
+            }}
+          />
+        </div>
       )}
 
       <div
@@ -321,7 +332,9 @@ export function DetalleEvento({ evento, token, onVolver }) {
             >
               <strong style={{ fontSize: '0.9rem' }}>🎛️ Módulos de esta celebración</strong>
               <span className="text-muted" style={{ fontSize: '0.78rem' }}>
-                {guardandoModulos ? 'Guardando...' : msgModulos || 'Toca para activar o quitar'}
+                {guardandoModulos
+                  ? 'Guardando...'
+                  : msgModulos || 'Toca un módulo para activarlo y abrirlo'}
               </span>
             </div>
 
@@ -334,7 +347,7 @@ export function DetalleEvento({ evento, token, onVolver }) {
                     key={clave}
                     type="button"
                     className={`btn ${activa ? 'btn-active' : ''}`}
-                    style={{ padding: '0.42rem 0.75rem', fontSize: '0.8rem' }}
+                    style={{ minHeight: '38px', padding: '0.4rem 0.78rem', fontSize: '0.82rem' }}
                     onClick={() => handleToggleModuloEvento(clave)}
                   >
                     <span>{activa ? '✓' : '+'}</span>
@@ -376,7 +389,7 @@ export function DetalleEvento({ evento, token, onVolver }) {
               )}
             </>
           ) : (
-            <p className="text-muted">Activa al menos un módulo arriba para gestionar su contenido.</p>
+            <p className="text-muted">Toca un módulo arriba para activarlo y empezar a crear.</p>
           )}
         </div>
       )}
@@ -388,7 +401,13 @@ export function DetalleEvento({ evento, token, onVolver }) {
             className="card-subtle"
             style={{ display: 'grid', gap: '10px', marginBottom: '1rem' }}
           >
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                gap: '8px',
+              }}
+            >
               <input
                 type="text"
                 className="input-control"
@@ -396,7 +415,6 @@ export function DetalleEvento({ evento, token, onVolver }) {
                 value={nombreInvitado}
                 onChange={(e) => setNombreInvitado(e.target.value)}
                 required
-                style={{ flex: '2 1 180px' }}
               />
               <input
                 type="email"
@@ -405,7 +423,6 @@ export function DetalleEvento({ evento, token, onVolver }) {
                 value={correoInvitado}
                 onChange={(e) => setCorreoInvitado(e.target.value)}
                 required
-                style={{ flex: '2 1 180px' }}
               />
             </div>
 
@@ -437,7 +454,11 @@ export function DetalleEvento({ evento, token, onVolver }) {
                 const valorQr = `${String(inv.correo || '').trim().toLowerCase()}|${eventoId}`;
 
                 return (
-                  <li key={invitadoId} className="card-subtle" style={{ padding: '12px 14px' }}>
+                  <li
+                    key={invitadoId}
+                    className="card-subtle"
+                    style={{ padding: '12px 14px', backgroundColor: '#ffffff' }}
+                  >
                     <div
                       style={{
                         display: 'flex',
@@ -542,7 +563,9 @@ export function DetalleEvento({ evento, token, onVolver }) {
       )}
 
       {pestanaActiva === 'checkin' && (
-        <ControlAccesoQr eventoId={eventoId} invitadosConfirmados={invitadosConfirmados} />
+        <div style={{ marginTop: '1.15rem' }}>
+          <ControlAccesoQr eventoId={eventoId} invitadosConfirmados={invitadosConfirmados} />
+        </div>
       )}
     </div>
   );

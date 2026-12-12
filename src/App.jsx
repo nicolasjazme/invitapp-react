@@ -3,6 +3,7 @@ import { CrearEvento } from './components/CrearEvento';
 import { DetalleEvento } from './components/DetalleEvento';
 import { InvitacionMagica } from './components/InvitacionMagica';
 import { LandingPage } from './components/LandingPage';
+import { TransicionTematica } from './components/TransicionTematica';
 import { apiRequest } from './services/api';
 import { eliminarEvento, obtenerMisEventos } from './services/eventosService';
 import './styles/invitapp.css';
@@ -27,6 +28,11 @@ function App() {
   });
   const [token, setToken] = useState(() => localStorage.getItem('token') || '');
 
+  const [modalAuthAbierto, setModalAuthAbierto] = useState(false);
+  const [modoAuth, setModoAuth] = useState('login');
+  const [transicionSesion, setTransicionSesion] = useState(false);
+  const [transicionEvento, setTransicionEvento] = useState(null);
+
   const [eventos, setEventos] = useState([]);
   const [eventoSeleccionadoId, setEventoSeleccionadoId] = useState('');
   const [confirmarEliminarId, setConfirmarEliminarId] = useState('');
@@ -45,6 +51,25 @@ function App() {
 
   const eventoSeleccionado =
     eventos.find((ev) => (ev._id || ev.id) === eventoSeleccionadoId) || null;
+
+  const dispararTransicionSesion = () => {
+    setTransicionSesion(true);
+    setTimeout(() => {
+      setTransicionSesion(false);
+    }, 1400);
+  };
+
+  const handleSeleccionarEvento = (ev) => {
+    const id = ev?._id || ev?.id;
+    if (!id) return;
+    setTransicionEvento({
+      tipoEvento: ev?.tipo_evento || 'personalizado',
+    });
+    setEventoSeleccionadoId(id);
+    setTimeout(() => {
+      setTransicionEvento(null);
+    }, 950);
+  };
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -124,8 +149,10 @@ function App() {
 
       setToken(data.token);
       setUsuario(data.usuario);
+      setModalAuthAbierto(false);
       localStorage.setItem('token', data.token);
       localStorage.setItem('usuario', JSON.stringify(data.usuario));
+      dispararTransicionSesion();
     } catch (err) {
       setError(err.message || 'No se pudo iniciar sesión');
     } finally {
@@ -140,6 +167,8 @@ function App() {
     setEventoSeleccionadoId('');
     setConfirmarEliminarId('');
     setMensajeEvento('');
+    setTransicionSesion(false);
+    setTransicionEvento(null);
     localStorage.removeItem('token');
     localStorage.removeItem('usuario');
   };
@@ -166,11 +195,10 @@ function App() {
     }
   };
 
-  const irASeccionAcceso = () => {
-    const el = document.getElementById('acceso-anfitrion');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+  const abrirModalAuth = (nuevoModo = 'login') => {
+    setError('');
+    setModoAuth(nuevoModo);
+    setModalAuthAbierto(true);
   };
 
   // MODO EXCLUSIVO INVITADO (?invitacion=slug)
@@ -179,7 +207,7 @@ function App() {
       <div className="app-shell" style={{ maxWidth: '540px' }}>
         <header className="app-header" style={{ justifyContent: 'center' }}>
           <div className="app-brand">
-            <span className="sparkle-icon">✨</span>
+            <span className="sparkle-icon float-slow">✨</span>
             <h1>Invitapp</h1>
           </div>
         </header>
@@ -205,25 +233,74 @@ function App() {
 
   return (
     <div className="app-shell">
-      <header className="app-header">
+      <header
+        className="app-header"
+        style={{
+          position: 'sticky',
+          top: '0.75rem',
+          zIndex: 40,
+        }}
+      >
         <div className="app-brand">
-          <span className="sparkle-icon">✨</span>
+          <span className="sparkle-icon float-slow">✨</span>
           <h1>Invitapp</h1>
         </div>
 
         {!usuario ? (
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button type="button" className="btn" onClick={irASeccionAcceso}>
-              Iniciar sesión
-            </button>
-            <button type="button" className="btn btn-primary" onClick={irASeccionAcceso}>
-              ✨ Inscribirse
-            </button>
-          </div>
+          <>
+            <nav
+              aria-label="Navegación principal"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '1.1rem',
+                flexWrap: 'wrap',
+                fontSize: '0.88rem',
+                fontWeight: 600,
+              }}
+            >
+              <a
+                href="#como-funciona"
+                style={{ color: 'var(--text-muted)', textDecoration: 'none' }}
+              >
+                ¿Cómo funciona?
+              </a>
+              <a
+                href="#herramientas"
+                style={{ color: 'var(--text-muted)', textDecoration: 'none' }}
+              >
+                Herramientas
+              </a>
+              <a
+                href="#vista-previa"
+                style={{ color: 'var(--text-muted)', textDecoration: 'none' }}
+              >
+                Vista previa
+              </a>
+            </nav>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn"
+                style={{ border: 'none', background: 'transparent' }}
+                onClick={() => abrirModalAuth('login')}
+              >
+                Iniciar Sesión
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => abrirModalAuth('registro')}
+              >
+                Empezar gratis
+              </button>
+            </div>
+          </>
         ) : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <span className="text-muted" style={{ fontSize: '0.9rem' }}>
-              Sesión: <strong style={{ color: '#0f172a' }}>{usuario.nombre || usuario.correo}</strong>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <span className="text-muted" style={{ fontSize: '0.88rem' }}>
+              <strong style={{ color: '#0f172a' }}>{usuario.nombre || usuario.correo}</strong>
             </span>
             <button type="button" className="btn" onClick={handleLogout}>
               Cerrar sesión
@@ -231,6 +308,11 @@ function App() {
           </div>
         )}
       </header>
+
+      {transicionSesion && <TransicionTematica modo="sesion" />}
+      {transicionEvento && (
+        <TransicionTematica modo="evento" tipoEvento={transicionEvento.tipoEvento} />
+      )}
 
       {!usuario ? (
         <LandingPage
@@ -241,11 +323,21 @@ function App() {
           onSubmitLogin={handleLogin}
           loadingLogin={loadingLogin}
           error={error}
+          modalAbierto={modalAuthAbierto}
+          modoAuth={modoAuth}
+          onAbrirModalAuth={abrirModalAuth}
+          onCerrarModalAuth={() => setModalAuthAbierto(false)}
+          onCambiarModoAuth={(nuevoModo) => {
+            setError('');
+            setModoAuth(nuevoModo);
+          }}
           onRegistroExitoso={(data) => {
             setToken(data.token);
             setUsuario(data.usuario);
+            setModalAuthAbierto(false);
             localStorage.setItem('token', data.token);
             localStorage.setItem('usuario', JSON.stringify(data.usuario));
+            dispararTransicionSesion();
           }}
         />
       ) : eventoSeleccionado ? (
@@ -255,8 +347,127 @@ function App() {
           onVolver={() => setEventoSeleccionadoId('')}
         />
       ) : (
-        <section className="card-panel fade-up">
-          <h2 style={{ marginTop: 0, marginBottom: '1rem' }}>Mis celebraciones</h2>
+        <section className="card-panel fade-up" style={{ display: 'grid', gap: '1.75rem' }}>
+          <div>
+            <h2 style={{ marginTop: 0, marginBottom: '1rem' }}>Mis celebraciones</h2>
+
+            {mensajeEvento && <p className="msg-ok">{mensajeEvento}</p>}
+            {loadingEventos && <p className="text-muted">Cargando tus eventos...</p>}
+            {error && <p className="msg-error">{error}</p>}
+
+            {!loadingEventos && !error && eventos.length === 0 && (
+              <p className="text-muted">Aún no tienes celebraciones creadas en este usuario.</p>
+            )}
+
+            <div className="grid-cards">
+              {eventos.map((ev) => {
+                const id = ev._id || ev.id;
+                const pidiendoConfirmacion = confirmarEliminarId === id;
+                const ocupado = eliminandoId === id;
+                const modulosCard = obtenerModulosActivos(ev).filter((m) => CATALOGO_MODULOS[m]);
+
+                return (
+                  <article key={id} className="evento-card">
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'start',
+                        gap: '8px',
+                      }}
+                    >
+                      <h3 style={{ margin: '0 0 6px 0', fontSize: '1.12rem' }}>
+                        {obtenerTituloEvento(ev)}
+                      </h3>
+                      <span className="badge badge-neutral">{ev.tipo_evento || 'personalizado'}</span>
+                    </div>
+
+                    <p className="text-muted" style={{ margin: '0 0 10px 0', fontSize: '0.84rem' }}>
+                      {ev.fecha ? `📅 ${String(ev.fecha).slice(0, 10)}` : '📅 Fecha por definir'}
+                      {ev.hora ? ` · 🕒 ${ev.hora}` : ''}
+                      {ev.lugar || ev.direccion ? ` · 📍 ${ev.lugar || ev.direccion}` : ''}
+                    </p>
+
+                    {modulosCard.length > 0 && (
+                      <div
+                        style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginBottom: '12px' }}
+                      >
+                        {modulosCard.slice(0, 4).map((m) => (
+                          <span
+                            key={m}
+                            style={{
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              padding: '2px 8px',
+                              borderRadius: '999px',
+                              backgroundColor: '#f1f5f9',
+                              color: '#334155',
+                            }}
+                          >
+                            {CATALOGO_MODULOS[m].emoji} {CATALOGO_MODULOS[m].titulo}
+                          </span>
+                        ))}
+                        {modulosCard.length > 4 && (
+                          <span
+                            style={{
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              padding: '2px 8px',
+                              borderRadius: '999px',
+                              backgroundColor: '#eef2ff',
+                              color: '#4338ca',
+                            }}
+                          >
+                            +{modulosCard.length - 4} más
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => handleSeleccionarEvento(ev)}
+                      >
+                        Administrar evento
+                      </button>
+
+                      {!pidiendoConfirmacion ? (
+                        <button
+                          type="button"
+                          className="btn btn-danger"
+                          disabled={ocupado}
+                          onClick={() => setConfirmarEliminarId(id)}
+                        >
+                          Eliminar
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-danger"
+                            disabled={ocupado}
+                            onClick={() => handleEliminarEvento(id)}
+                          >
+                            {ocupado ? 'Eliminando...' : 'Confirmar'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn"
+                            disabled={ocupado}
+                            onClick={() => setConfirmarEliminarId('')}
+                          >
+                            Cancelar
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
 
           <CrearEvento
             token={token}
@@ -269,114 +480,6 @@ function App() {
               }
             }}
           />
-
-          {mensajeEvento && <p className="msg-ok">{mensajeEvento}</p>}
-          {loadingEventos && <p className="text-muted">Cargando tus eventos...</p>}
-          {error && <p className="msg-error">{error}</p>}
-
-          {!loadingEventos && !error && eventos.length === 0 && (
-            <p className="text-muted">Aún no tienes celebraciones creadas en este usuario.</p>
-          )}
-
-          <div className="grid-cards">
-            {eventos.map((ev) => {
-              const id = ev._id || ev.id;
-              const pidiendoConfirmacion = confirmarEliminarId === id;
-              const ocupado = eliminandoId === id;
-              const modulosCard = obtenerModulosActivos(ev).filter((m) => CATALOGO_MODULOS[m]);
-
-              return (
-                <article key={id} className="evento-card">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: '8px' }}>
-                    <h3 style={{ margin: '0 0 6px 0', fontSize: '1.12rem' }}>
-                      {obtenerTituloEvento(ev)}
-                    </h3>
-                    <span className="badge badge-neutral">{ev.tipo_evento || 'personalizado'}</span>
-                  </div>
-
-                  <p className="text-muted" style={{ margin: '0 0 10px 0', fontSize: '0.84rem' }}>
-                    {ev.fecha ? `📅 ${String(ev.fecha).slice(0, 10)}` : '📅 Fecha por definir'}
-                    {ev.hora ? ` · 🕒 ${ev.hora}` : ''}
-                    {ev.lugar || ev.direccion ? ` · 📍 ${ev.lugar || ev.direccion}` : ''}
-                  </p>
-
-                  {modulosCard.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginBottom: '12px' }}>
-                      {modulosCard.slice(0, 4).map((m) => (
-                        <span
-                          key={m}
-                          style={{
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: '999px',
-                            backgroundColor: '#f1f5f9',
-                            color: '#334155',
-                          }}
-                        >
-                          {CATALOGO_MODULOS[m].emoji} {CATALOGO_MODULOS[m].titulo}
-                        </span>
-                      ))}
-                      {modulosCard.length > 4 && (
-                        <span
-                          style={{
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: '999px',
-                            backgroundColor: '#eef2ff',
-                            color: '#4338ca',
-                          }}
-                        >
-                          +{modulosCard.length - 4} más
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => setEventoSeleccionadoId(id)}
-                    >
-                      Administrar evento
-                    </button>
-
-                    {!pidiendoConfirmacion ? (
-                      <button
-                        type="button"
-                        className="btn btn-danger"
-                        disabled={ocupado}
-                        onClick={() => setConfirmarEliminarId(id)}
-                      >
-                        Eliminar
-                      </button>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          className="btn btn-danger"
-                          disabled={ocupado}
-                          onClick={() => handleEliminarEvento(id)}
-                        >
-                          {ocupado ? 'Eliminando...' : 'Confirmar'}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn"
-                          disabled={ocupado}
-                          onClick={() => setConfirmarEliminarId('')}
-                        >
-                          Cancelar
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
         </section>
       )}
     </div>

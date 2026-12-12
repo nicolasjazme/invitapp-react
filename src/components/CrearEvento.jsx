@@ -1,17 +1,65 @@
 import { useEffect, useState } from 'react';
 import { crearEvento } from '../services/eventosService';
 import { CATALOGO_MODULOS, obtenerModulosActivos } from '../utils/modulosEvento';
+import { TransicionTematica } from './TransicionTematica';
 
 const TIPOS_EVENTO = [
-  { value: 'asado', label: '🥩 Asado' },
-  { value: 'cumpleanos', label: '🎂 Cumpleaños' },
-  { value: 'matrimonio', label: '💍 Matrimonio' },
-  { value: 'babyshower', label: '🍼 Baby Shower' },
-  { value: 'fiesta', label: '🎉 Fiesta' },
-  { value: 'personalizado', label: '✨ Personalizado' },
+  {
+    value: 'asado',
+    label: 'Asado',
+    emoji: '🥩',
+    placeholderTitulo: 'Ej. Asado con amigos del fin de semana',
+    bgSuave: 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)',
+    bordeTema: '#fdba74',
+  },
+  {
+    value: 'cumpleanos',
+    label: 'Cumpleaños',
+    emoji: '🎂',
+    placeholderTitulo: 'Ej. Cumpleaños de Héctor',
+    bgSuave: 'linear-gradient(135deg, #fefce8 0%, #fef08a 100%)',
+    bordeTema: '#fde047',
+  },
+  {
+    value: 'matrimonio',
+    label: 'Matrimonio',
+    emoji: '💍',
+    placeholderTitulo: 'Ej. Matrimonio de Nicole y Nicolás',
+    bgSuave: 'linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%)',
+    bordeTema: '#f9a8d4',
+  },
+  {
+    value: 'babyshower',
+    label: 'Baby Shower',
+    emoji: '🍼',
+    placeholderTitulo: 'Ej. Baby Shower de Patricio',
+    bgSuave: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
+    bordeTema: '#93c5fd',
+  },
+  {
+    value: 'fiesta',
+    label: 'Fiesta',
+    emoji: '🎉',
+    placeholderTitulo: 'Ej. Noche de celebración',
+    bgSuave: 'linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)',
+    bordeTema: '#c4b5fd',
+  },
+  {
+    value: 'personalizado',
+    label: 'Personalizado',
+    emoji: '✨',
+    placeholderTitulo: 'Ej. Encuentro especial',
+    bgSuave: 'linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%)',
+    bordeTema: '#c7d2fe',
+  },
 ];
 
-const MODULOS_NO_PERMITIDOS_EN_ENUM = new Set(['asistencia', 'incidencias', 'checkin', 'check_in']);
+const MODULOS_NO_PERMITIDOS_EN_ENUM = new Set([
+  'asistencia',
+  'incidencias',
+  'checkin',
+  'check_in',
+]);
 
 function obtenerSugeridosPorTipo(tipo) {
   return obtenerModulosActivos({ tipo_evento: tipo }).filter(
@@ -21,6 +69,9 @@ function obtenerSugeridosPorTipo(tipo) {
 
 export function CrearEvento({ token, onEventoCreado }) {
   const [tipoEvento, setTipoEvento] = useState('asado');
+  const [modalTematicaAbierto, setModalTematicaAbierto] = useState(false);
+  const [animacionTemaActiva, setAnimacionTemaActiva] = useState(false);
+
   const [titulo, setTitulo] = useState('');
   const [direccion, setDireccion] = useState('');
   const [lugar, setLugar] = useState('');
@@ -33,13 +84,31 @@ export function CrearEvento({ token, onEventoCreado }) {
   const [error, setError] = useState('');
   const [exito, setExito] = useState('');
 
+  const temaActual =
+    TIPOS_EVENTO.find((t) => t.value === tipoEvento) || TIPOS_EVENTO[0];
+
   const todasLasClaves = Object.keys(CATALOGO_MODULOS).filter(
     (m) => !MODULOS_NO_PERMITIDOS_EN_ENUM.has(m)
   );
 
   useEffect(() => {
-    setModulosSeleccionados(obtenerSugeridosPorTipo(tipoEvento));
-  }, [tipoEvento]);
+    if (!modalTematicaAbierto) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setModalTematicaAbierto(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modalTematicaAbierto]);
+
+  const seleccionarTematica = (nuevoTipo) => {
+    setTipoEvento(nuevoTipo);
+    setModulosSeleccionados(obtenerSugeridosPorTipo(nuevoTipo));
+    setModalTematicaAbierto(false);
+    setAnimacionTemaActiva(true);
+    setTimeout(() => {
+      setAnimacionTemaActiva(false);
+    }, 850);
+  };
 
   const toggleModulo = (clave) => {
     setModulosSeleccionados((prev) =>
@@ -94,102 +163,23 @@ export function CrearEvento({ token, onEventoCreado }) {
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="card-subtle fade-up"
-      style={{
-        marginBottom: '1.5rem',
-        display: 'grid',
-        gap: '14px',
-      }}
-    >
-      <div
+    <>
+      {animacionTemaActiva && (
+        <TransicionTematica
+          modo="evento"
+          tipoEvento={tipoEvento}
+          texto={`Temática ${temaActual.label} activada`}
+        />
+      )}
+
+      <form
+        onSubmit={handleSubmit}
+        className="card-subtle fade-up"
         style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '8px',
-          flexWrap: 'wrap',
-        }}
-      >
-        <div>
-          <h3 style={{ margin: 0, fontSize: '1.12rem' }}>✨ Nueva celebración</h3>
-          <p className="text-muted" style={{ margin: '2px 0 0 0', fontSize: '0.82rem' }}>
-            Elige los datos principales y qué módulos quieres activar (el Check-in QR siempre viene incluido).
-          </p>
-        </div>
-        <span className="badge badge-neutral">{modulosSeleccionados.length} módulos elegidos</span>
-      </div>
-
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-        <select
-          className="input-control"
-          value={tipoEvento}
-          onChange={(e) => setTipoEvento(e.target.value)}
-          style={{ flex: '1 1 170px' }}
-        >
-          {TIPOS_EVENTO.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-
-        <input
-          type="text"
-          className="input-control"
-          placeholder="Nombre o título (ej. Asado con amigos)"
-          value={titulo}
-          onChange={(e) => setTitulo(e.target.value)}
-          required
-          style={{ flex: '2 1 220px' }}
-        />
-      </div>
-
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-        <input
-          type="text"
-          className="input-control"
-          placeholder="Dirección (ej. Av. Siempre Viva 123)"
-          value={direccion}
-          onChange={(e) => setDireccion(e.target.value)}
-          required
-          style={{ flex: '2 1 220px' }}
-        />
-        <input
-          type="text"
-          className="input-control"
-          placeholder="Lugar o salón (opcional)"
-          value={lugar}
-          onChange={(e) => setLugar(e.target.value)}
-          style={{ flex: '1 1 160px' }}
-        />
-      </div>
-
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-        <input
-          type="date"
-          className="input-control"
-          value={fecha}
-          onChange={(e) => setFecha(e.target.value)}
-          style={{ flex: '1 1 150px' }}
-        />
-        <input
-          type="time"
-          className="input-control"
-          value={hora}
-          onChange={(e) => setHora(e.target.value)}
-          required
-          style={{ flex: '1 1 130px' }}
-        />
-      </div>
-
-      <div
-        style={{
-          backgroundColor: '#ffffff',
-          border: '1px solid var(--border-soft)',
-          borderRadius: '14px',
-          padding: '12px',
+          display: 'grid',
+          gap: '14px',
+          background: temaActual.bgSuave,
+          borderColor: temaActual.bordeTema,
         }}
       >
         <div
@@ -197,63 +187,327 @@ export function CrearEvento({ token, onEventoCreado }) {
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            gap: '8px',
+            gap: '10px',
             flexWrap: 'wrap',
-            marginBottom: '8px',
           }}
         >
-          <span style={{ fontSize: '0.84rem', fontWeight: 800 }}>
-            🎛️ Elige los módulos de tu celebración:
+          <div>
+            <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 900 }}>
+              ✨ Nueva celebración
+            </h3>
+            <p className="text-muted" style={{ margin: '3px 0 0', fontSize: '0.83rem' }}>
+              Elige tu temática y completa los datos clave con un dedo.
+            </p>
+          </div>
+          <span className="badge badge-neutral">
+            {modulosSeleccionados.length} módulos activos
           </span>
-          <div style={{ display: 'flex', gap: '6px' }}>
-            <button
-              type="button"
-              className="btn"
-              style={{ padding: '0.32rem 0.65rem', fontSize: '0.76rem' }}
-              onClick={() => setModulosSeleccionados(todasLasClaves)}
-            >
-              Todos
-            </button>
-            <button
-              type="button"
-              className="btn"
-              style={{ padding: '0.32rem 0.65rem', fontSize: '0.76rem' }}
-              onClick={() => setModulosSeleccionados([])}
-            >
-              Ninguno
-            </button>
+        </div>
+
+        {/* Selector de temática que abre la ventana flotante */}
+        <div
+          style={{
+            backgroundColor: 'rgba(255, 255, 255, 0.94)',
+            border: '1px solid var(--border-soft)',
+            borderRadius: '16px',
+            padding: '12px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '12px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '1.65rem' }}>{temaActual.emoji}</span>
+            <div>
+              <span
+                style={{
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  color: 'var(--text-muted)',
+                  display: 'block',
+                }}
+              >
+                TEMÁTICA ELEGIDA
+              </span>
+              <strong style={{ fontSize: '0.98rem' }}>{temaActual.label}</strong>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setModalTematicaAbierto(true)}
+          >
+            Cambiar temática
+          </button>
+        </div>
+
+        {/* Campos amigables con etiqueta superior */}
+        <div style={{ display: 'grid', gap: '4px' }}>
+          <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
+            Título de la celebración
+          </label>
+          <input
+            type="text"
+            className="input-control"
+            placeholder={temaActual.placeholderTitulo}
+            value={titulo}
+            onChange={(e) => setTitulo(e.target.value)}
+            required
+          />
+        </div>
+
+        <div className="grid-cards" style={{ gap: '10px' }}>
+          <div style={{ display: 'grid', gap: '4px' }}>
+            <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
+              Dirección
+            </label>
+            <input
+              type="text"
+              className="input-control"
+              placeholder="Ej. Av. Siempre Viva 123"
+              value={direccion}
+              onChange={(e) => setDireccion(e.target.value)}
+              required
+            />
+          </div>
+
+          <div style={{ display: 'grid', gap: '4px' }}>
+            <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
+              Lugar o salón (opcional)
+            </label>
+            <input
+              type="text"
+              className="input-control"
+              placeholder="Ej. Quincho, parcela o salón"
+              value={lugar}
+              onChange={(e) => setLugar(e.target.value)}
+            />
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-          {todasLasClaves.map((clave) => {
-            const info = CATALOGO_MODULOS[clave];
-            const activa = modulosSeleccionados.includes(clave);
-            return (
-              <button
-                key={clave}
-                type="button"
-                className={`btn ${activa ? 'btn-active' : ''}`}
-                style={{ padding: '0.45rem 0.8rem', fontSize: '0.82rem' }}
-                onClick={() => toggleModulo(clave)}
-              >
-                <span>{activa ? '✓' : '+'}</span>
-                <span>
-                  {info.emoji} {info.titulo}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
+            gap: '10px',
+          }}
+        >
+          <div style={{ display: 'grid', gap: '4px' }}>
+            <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
+              Fecha
+            </label>
+            <input
+              type="date"
+              className="input-control"
+              value={fecha}
+              onChange={(e) => setFecha(e.target.value)}
+            />
+          </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-        <button type="submit" className="btn btn-primary" disabled={guardando}>
-          {guardando ? 'Creando...' : 'Crear celebración'}
-        </button>
-        {exito && <span className="msg-ok">{exito}</span>}
-        {error && <span className="msg-error">{error}</span>}
-      </div>
-    </form>
+          <div style={{ display: 'grid', gap: '4px' }}>
+            <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
+              Hora
+            </label>
+            <input
+              type="time"
+              className="input-control"
+              value={hora}
+              onChange={(e) => setHora(e.target.value)}
+              required
+            />
+          </div>
+        </div>
+
+        {/* Módulos de la celebración */}
+        <div
+          style={{
+            backgroundColor: 'rgba(255, 255, 255, 0.95)',
+            border: '1px solid var(--border-soft)',
+            borderRadius: '16px',
+            padding: '12px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '8px',
+              flexWrap: 'wrap',
+              marginBottom: '10px',
+            }}
+          >
+            <span style={{ fontSize: '0.84rem', fontWeight: 800 }}>
+              Módulos incluidos (Check-in QR siempre disponible):
+            </span>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button
+                type="button"
+                className="btn"
+                style={{ minHeight: '34px', padding: '0.25rem 0.65rem', fontSize: '0.76rem' }}
+                onClick={() => setModulosSeleccionados(todasLasClaves)}
+              >
+                Todos
+              </button>
+              <button
+                type="button"
+                className="btn"
+                style={{ minHeight: '34px', padding: '0.25rem 0.65rem', fontSize: '0.76rem' }}
+                onClick={() => setModulosSeleccionados([])}
+              >
+                Ninguno
+              </button>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            {todasLasClaves.map((clave) => {
+              const info = CATALOGO_MODULOS[clave];
+              const activa = modulosSeleccionados.includes(clave);
+              return (
+                <button
+                  key={clave}
+                  type="button"
+                  className={`btn ${activa ? 'btn-active' : ''}`}
+                  style={{ minHeight: '38px', padding: '0.4rem 0.78rem', fontSize: '0.82rem' }}
+                  onClick={() => toggleModulo(clave)}
+                >
+                  <span>{activa ? '✓' : '+'}</span>
+                  <span>
+                    {info.emoji} {info.titulo}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <button type="submit" className="btn btn-primary" disabled={guardando}>
+            {guardando ? 'Creando celebración...' : 'Crear celebración'}
+          </button>
+          {exito && <span className="msg-ok">{exito}</span>}
+          {error && <span className="msg-error">{error}</span>}
+        </div>
+      </form>
+
+      {/* Ventana flotante compacta: todas las opciones visibles sin bajar */}
+      {modalTematicaAbierto && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setModalTematicaAbierto(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 70,
+            backgroundColor: 'rgba(15, 23, 42, 0.55)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '0.85rem',
+          }}
+        >
+          <div
+            className="card-panel fade-up"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '480px',
+              width: '100%',
+              padding: '1.15rem',
+              borderRadius: '22px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '8px',
+                marginBottom: '0.85rem',
+              }}
+            >
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 900 }}>
+                  ¿Qué vas a celebrar hoy?
+                </h3>
+                <p className="text-muted" style={{ margin: '2px 0 0', fontSize: '0.76rem' }}>
+                  Toca una opción para activar su temática.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn"
+                aria-label="Cerrar selector de temática"
+                style={{ minHeight: '32px', padding: '0.2rem 0.6rem', fontSize: '0.82rem' }}
+                onClick={() => setModalTematicaAbierto(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gap: '8px',
+              }}
+            >
+              {TIPOS_EVENTO.map((tema) => {
+                const seleccionada = tema.value === tipoEvento;
+                return (
+                  <button
+                    key={tema.value}
+                    type="button"
+                    onClick={() => seleccionarTematica(tema.value)}
+                    style={{
+                      textAlign: 'center',
+                      background: tema.bgSuave,
+                      border: seleccionada
+                        ? '2px solid var(--accent)'
+                        : `1px solid ${tema.bordeTema}`,
+                      borderRadius: '14px',
+                      padding: '0.7rem 0.45rem',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '5px',
+                      minHeight: '86px',
+                      color: 'var(--text-main)',
+                      transition: 'transform 0.16s ease, box-shadow 0.16s ease',
+                    }}
+                  >
+                    <span style={{ fontSize: '1.5rem', lineHeight: 1 }}>{tema.emoji}</span>
+                    <strong style={{ fontSize: '0.8rem', fontWeight: 800, lineHeight: 1.2 }}>
+                      {tema.label}
+                    </strong>
+                    {seleccionada && (
+                      <span
+                        style={{
+                          fontSize: '0.65rem',
+                          fontWeight: 800,
+                          padding: '1px 6px',
+                          borderRadius: '999px',
+                          backgroundColor: '#ffffff',
+                          color: 'var(--accent-hover)',
+                        }}
+                      >
+                        Activa
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
