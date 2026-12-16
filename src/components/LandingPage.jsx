@@ -35,7 +35,7 @@ const DEMOS_INVITACION = {
     titulo: 'Cumpleaños de Hector',
     fecha: 'Domingo 29 de Febrero · 17:00 hrs',
     lugar: 'Cancha Estadio David Arellano',
-    regalo1: 'Giftcard librería',
+    regalo1: 'Una Copa Chile',
     regalo2: 'Juego de mesa',
     bgCard: 'linear-gradient(180deg, #fffdf7 0%, #fef9c3 100%)',
     badgeBg: '#fef08a',
@@ -73,6 +73,21 @@ const HERRAMIENTAS = [
   },
 ];
 
+function guardarTipoCuentaLocal(correo, tipoCuenta, nombreEmpresa) {
+  if (!correo) return;
+  try {
+    const raw = localStorage.getItem('invitapp_cuentas_empresa');
+    const mapa = raw ? JSON.parse(raw) : {};
+    mapa[correo.trim().toLowerCase()] = {
+      tipoCuenta: tipoCuenta === 'empresa' ? 'empresa' : 'persona',
+      nombreEmpresa: tipoCuenta === 'empresa' ? String(nombreEmpresa || '').trim() : '',
+    };
+    localStorage.setItem('invitapp_cuentas_empresa', JSON.stringify(mapa));
+  } catch {
+    // Ignorar error de almacenamiento
+  }
+}
+
 export function LandingPage({
   correo,
   contrasena,
@@ -94,6 +109,8 @@ export function LandingPage({
   const [nombreReg, setNombreReg] = useState('');
   const [correoReg, setCorreoReg] = useState('');
   const [contrasenaReg, setContrasenaReg] = useState('');
+  const [tipoCuentaReg, setTipoCuentaReg] = useState('persona');
+  const [nombreEmpresaReg, setNombreEmpresaReg] = useState('');
   const [registrando, setRegistrando] = useState(false);
   const [errorReg, setErrorReg] = useState('');
   const [exitoReg, setExitoReg] = useState('');
@@ -126,32 +143,54 @@ export function LandingPage({
   const handleRegistro = async (e) => {
     e.preventDefault();
     if (!nombreReg.trim() || !correoReg.trim() || !contrasenaReg.trim()) return;
+    if (tipoCuentaReg === 'empresa' && !nombreEmpresaReg.trim()) {
+      setErrorReg('Ingresa el nombre de la empresa.');
+      return;
+    }
 
     setRegistrando(true);
     setErrorReg('');
     setExitoReg('');
+
+    const correoLimpio = correoReg.trim().toLowerCase();
+    const esEmpresa = tipoCuentaReg === 'empresa';
+    const empresaLimpia = esEmpresa ? nombreEmpresaReg.trim() : '';
 
     try {
       const data = await apiRequest('/api/usuarios/registro', {
         method: 'POST',
         body: {
           nombre: nombreReg.trim(),
-          correo: correoReg.trim(),
+          correo: correoLimpio,
           contrasena: contrasenaReg,
           rol: 'anfitrion',
+          tipoCuenta: esEmpresa ? 'empresa' : 'persona',
+          ...(empresaLimpia ? { nombreEmpresa: empresaLimpia } : {}),
         },
       });
 
-      if (data?.token && data?.usuario && typeof onRegistroExitoso === 'function') {
-        onRegistroExitoso(data);
+      guardarTipoCuentaLocal(correoLimpio, tipoCuentaReg, empresaLimpia);
+
+      const usuarioEnriquecido = data?.usuario
+        ? {
+            ...data.usuario,
+            tipoCuenta: data.usuario.tipoCuenta || (esEmpresa ? 'empresa' : 'persona'),
+            nombreEmpresa: data.usuario.nombreEmpresa || empresaLimpia,
+          }
+        : null;
+
+      if (data?.token && usuarioEnriquecido && typeof onRegistroExitoso === 'function') {
+        onRegistroExitoso({ ...data, usuario: usuarioEnriquecido });
         return;
       }
 
-      onChangeCorreo(correoReg.trim());
+      onChangeCorreo(correoLimpio);
       onChangeContrasena(contrasenaReg);
       setNombreReg('');
       setCorreoReg('');
       setContrasenaReg('');
+      setTipoCuentaReg('persona');
+      setNombreEmpresaReg('');
       setExitoReg('Cuenta creada con éxito. Ahora puedes iniciar sesión.');
       if (typeof onCambiarModoAuth === 'function') {
         onCambiarModoAuth('login');
@@ -167,7 +206,7 @@ export function LandingPage({
   };
 
   return (
-    <div className="fade-up" style={{ display: 'grid', gap: '2rem' }}>
+    <div className="fade-up" style={{ display: 'grid', gap: '2rem', minWidth: 0 }}>
       {/* Hero principal */}
       <section
         id="como-funciona"
@@ -176,6 +215,7 @@ export function LandingPage({
           textAlign: 'center',
           padding: '2.5rem 1.35rem',
           background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)',
+          minWidth: 0,
         }}
       >
         <span className="badge badge-neutral" style={{ marginBottom: '1rem' }}>
@@ -238,21 +278,21 @@ export function LandingPage({
         </div>
 
         <div className="grid-cards" style={{ textAlign: 'left' }}>
-          <div className="card-subtle">
+          <div className="card-subtle" style={{ minWidth: 0 }}>
             <span className="badge badge-neutral" style={{ marginBottom: '8px' }}>01</span>
             <strong style={{ display: 'block', fontSize: '0.98rem' }}>Elige tu celebración</strong>
             <p className="text-muted" style={{ margin: '6px 0 0', fontSize: '0.86rem', lineHeight: 1.5 }}>
               Asado, Cumpleaños, Matrimonio, Baby Shower, Fiesta o Personalizado.
             </p>
           </div>
-          <div className="card-subtle">
+          <div className="card-subtle" style={{ minWidth: 0 }}>
             <span className="badge badge-neutral" style={{ marginBottom: '8px' }}>02</span>
             <strong style={{ display: 'block', fontSize: '0.98rem' }}>Comparte el enlace</strong>
             <p className="text-muted" style={{ margin: '6px 0 0', fontSize: '0.86rem', lineHeight: 1.5 }}>
               Tus invitados abren su invitación y confirman asistencia en segundos.
             </p>
           </div>
-          <div className="card-subtle">
+          <div className="card-subtle" style={{ minWidth: 0 }}>
             <span className="badge badge-neutral" style={{ marginBottom: '8px' }}>03</span>
             <strong style={{ display: 'block', fontSize: '0.98rem' }}>Gestiona y valida QR</strong>
             <p className="text-muted" style={{ margin: '6px 0 0', fontSize: '0.86rem', lineHeight: 1.5 }}>
@@ -263,7 +303,7 @@ export function LandingPage({
       </section>
 
       {/* ¿Qué puedes gestionar dentro? */}
-      <section id="herramientas" className="card-panel">
+      <section id="herramientas" className="card-panel" style={{ minWidth: 0 }}>
         <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
           <span
             style={{
@@ -294,6 +334,7 @@ export function LandingPage({
                 alignItems: 'flex-start',
                 gap: '14px',
                 backgroundColor: '#ffffff',
+                minWidth: 0,
               }}
             >
               <div
@@ -311,7 +352,7 @@ export function LandingPage({
               >
                 {item.icono}
               </div>
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <strong style={{ display: 'block', fontSize: '0.98rem', fontWeight: 800 }}>
                   {item.titulo}
                 </strong>
@@ -324,8 +365,8 @@ export function LandingPage({
         </div>
       </section>
 
-      {/* Vista previa con ambiente por celebración */}
-      <section id="vista-previa" className="card-panel">
+      {/* Vista previa con cuadros ambientales a un lado y teléfono al otro */}
+      <section id="vista-previa" className="card-panel" style={{ minWidth: 0 }}>
         <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
           <h3 style={{ margin: '0 0 6px 0', fontSize: '1.4rem', fontWeight: 900, letterSpacing: '-0.02em' }}>
             Explora cómo se presenta una invitación en pantalla móvil
@@ -379,60 +420,104 @@ export function LandingPage({
           </button>
         </div>
 
-        {/* Escenario con fondo ambiental a los lados y teléfono al centro */}
+        {/* Dos columnas: cuadros ambientales a la izquierda y vista previa móvil a la derecha */}
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))',
             alignItems: 'center',
-            gap: '16px',
+            gap: '20px',
             padding: '1.25rem',
             borderRadius: '24px',
             background: '#f8fafc',
             border: '1px solid var(--border-soft)',
+            minWidth: 0,
           }}
         >
-          <div
-            style={{
-              minHeight: '210px',
-              borderRadius: '20px',
-              background: demo.ambienteIzq,
-              transition: 'background 0.35s ease',
-              padding: '1.25rem',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-            }}
-          >
-            <div style={{ display: 'flex', gap: '10px', fontSize: '1.5rem' }}>
-              <span className="float-slow">{demo.motivos[0]}</span>
-              <span className="float-slow" style={{ animationDelay: '0.3s' }}>
-                {demo.motivos[1]}
-              </span>
+          {/* Cuadros ambientales agrupados a un lado */}
+          <div style={{ display: 'grid', gap: '14px', minWidth: 0 }}>
+            <div
+              style={{
+                minHeight: '148px',
+                borderRadius: '20px',
+                background: demo.ambienteIzq,
+                transition: 'background 0.35s ease',
+                padding: '1.15rem 1.25rem',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                minWidth: 0,
+              }}
+            >
+              <div style={{ display: 'flex', gap: '10px', fontSize: '1.5rem' }}>
+                <span className="float-slow">{demo.motivos[0]}</span>
+                <span className="float-slow" style={{ animationDelay: '0.3s' }}>
+                  {demo.motivos[1]}
+                </span>
+              </div>
+              <div>
+                <span className="badge badge-neutral">Ambiente {demo.badge}</span>
+                <p style={{ margin: '6px 0 0', fontSize: '0.84rem', color: '#334155', fontWeight: 600 }}>
+                  Estilo visual adaptado a la celebración.
+                </p>
+              </div>
             </div>
-            <div>
-              <span className="badge badge-neutral">Ambiente {demo.badge}</span>
-              <p style={{ margin: '6px 0 0', fontSize: '0.82rem', color: '#334155', fontWeight: 600 }}>
-                Estilo visual adaptado a la celebración.
-              </p>
+
+            <div
+              style={{
+                minHeight: '148px',
+                borderRadius: '20px',
+                background: demo.ambienteDer,
+                transition: 'background 0.35s ease',
+                padding: '1.15rem 1.25rem',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                minWidth: 0,
+              }}
+            >
+              <div style={{ display: 'flex', gap: '10px', fontSize: '1.5rem' }}>
+                <span className="float-slow" style={{ animationDelay: '0.2s' }}>
+                  {demo.motivos[2]}
+                </span>
+                <span className="float-slow" style={{ animationDelay: '0.5s' }}>
+                  {demo.motivos[3]}
+                </span>
+              </div>
+              <div>
+                <strong style={{ fontSize: '0.9rem', display: 'block' }}>RSVP + Regalos</strong>
+                <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#334155', fontWeight: 600 }}>
+                  Todo listo para compartir con un enlace.
+                </p>
+              </div>
             </div>
           </div>
 
-          {/* Marco del teléfono */}
+          {/* Marco del teléfono al otro lado */}
           <div
             key={tabDemo}
             className="fade-up"
             style={{
-              maxWidth: '350px',
+              maxWidth: '340px',
               width: '100%',
               margin: '0 auto',
               background: '#0f172a',
               borderRadius: '30px',
               padding: '10px',
               boxShadow: '0 22px 44px -16px rgba(15, 23, 42, 0.38)',
+              overflow: 'hidden',
+              minWidth: 0,
             }}
           >
-            <div style={{ background: demo.bgCard, borderRadius: '22px', padding: '1.15rem' }}>
+            <div
+              style={{
+                background: demo.bgCard,
+                borderRadius: '22px',
+                padding: '1rem',
+                overflow: 'hidden',
+                minWidth: 0,
+              }}
+            >
               <div style={{ textAlign: 'center', marginBottom: '12px' }}>
                 <span
                   style={{
@@ -447,7 +532,7 @@ export function LandingPage({
                 >
                   {demo.badge}
                 </span>
-                <h4 style={{ margin: '8px 0 4px', fontSize: '1.15rem', fontWeight: 800 }}>
+                <h4 style={{ margin: '8px 0 4px', fontSize: '1.12rem', fontWeight: 800 }}>
                   {demo.titulo}
                 </h4>
                 <p style={{ margin: 0, fontSize: '0.76rem', color: '#475569', fontWeight: 600 }}>
@@ -465,16 +550,31 @@ export function LandingPage({
                   padding: '10px',
                   marginBottom: '10px',
                   border: '1px solid #e2e8f0',
+                  minWidth: 0,
                 }}
               >
                 <p style={{ margin: '0 0 8px', fontSize: '0.78rem', fontWeight: 800 }}>
                   Confirmar asistencia
                 </p>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(105px, 1fr))',
+                    gap: '8px',
+                    minWidth: 0,
+                  }}
+                >
                   <button
                     type="button"
                     className="btn btn-success"
-                    style={{ minHeight: '36px', fontSize: '0.78rem' }}
+                    style={{
+                      minHeight: '36px',
+                      fontSize: '0.76rem',
+                      padding: '0.4rem 0.65rem',
+                      whiteSpace: 'normal',
+                      lineHeight: 1.2,
+                      minWidth: 0,
+                    }}
                     onClick={() => setEstadoDemo('confirmado')}
                   >
                     Confirmar
@@ -482,7 +582,14 @@ export function LandingPage({
                   <button
                     type="button"
                     className="btn"
-                    style={{ minHeight: '36px', fontSize: '0.78rem' }}
+                    style={{
+                      minHeight: '36px',
+                      fontSize: '0.76rem',
+                      padding: '0.4rem 0.65rem',
+                      whiteSpace: 'normal',
+                      lineHeight: 1.2,
+                      minWidth: 0,
+                    }}
                     onClick={() => setEstadoDemo('rechazado')}
                   >
                     No asistiré
@@ -511,6 +618,7 @@ export function LandingPage({
                   borderRadius: '14px',
                   padding: '10px',
                   border: '1px solid #e2e8f0',
+                  minWidth: 0,
                 }}
               >
                 <p style={{ margin: '0 0 8px', fontSize: '0.78rem', fontWeight: 800 }}>
@@ -521,58 +629,36 @@ export function LandingPage({
                     style={{
                       display: 'flex',
                       justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '6px',
                       background: '#f8fafc',
                       padding: '6px 10px',
                       borderRadius: '10px',
+                      minWidth: 0,
                     }}
                   >
-                    <span>{demo.regalo1}</span>
+                    <span style={{ minWidth: 0 }}>{demo.regalo1}</span>
                     <span className="badge badge-success">Disponible</span>
                   </div>
                   <div
                     style={{
                       display: 'flex',
                       justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '6px',
                       background: '#f8fafc',
                       padding: '6px 10px',
                       borderRadius: '10px',
+                      minWidth: 0,
                     }}
                   >
-                    <span>{demo.regalo2}</span>
+                    <span style={{ minWidth: 0 }}>{demo.regalo2}</span>
                     <span className="badge badge-warning">Reservado</span>
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-
-          <div
-            style={{
-              minHeight: '210px',
-              borderRadius: '20px',
-              background: demo.ambienteDer,
-              transition: 'background 0.35s ease',
-              padding: '1.25rem',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              alignItems: 'flex-end',
-              textAlign: 'right',
-            }}
-          >
-            <div style={{ display: 'flex', gap: '10px', fontSize: '1.5rem' }}>
-              <span className="float-slow" style={{ animationDelay: '0.2s' }}>
-                {demo.motivos[2]}
-              </span>
-              <span className="float-slow" style={{ animationDelay: '0.5s' }}>
-                {demo.motivos[3]}
-              </span>
-            </div>
-            <div>
-              <strong style={{ fontSize: '0.88rem', display: 'block' }}>RSVP + Regalos</strong>
-              <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: '#334155', fontWeight: 600 }}>
-                Todo listo para compartir con un enlace.
-              </p>
             </div>
           </div>
         </div>
@@ -765,9 +851,43 @@ export function LandingPage({
                   className="text-muted"
                   style={{ margin: '0 0 14px', textAlign: 'center', fontSize: '0.84rem' }}
                 >
-                  Regístrate para comenzar a crear tus celebraciones.
+                  Regístrate para comenzar a crear tus eventos o celebraciones.
                 </p>
                 <form onSubmit={handleRegistro} style={{ display: 'grid', gap: '12px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    <button
+                      type="button"
+                      className={`btn ${tipoCuentaReg === 'persona' ? 'btn-active' : ''}`}
+                      onClick={() => {
+                        setTipoCuentaReg('persona');
+                        setErrorReg('');
+                      }}
+                    >
+                      👤 Persona
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn ${tipoCuentaReg === 'empresa' ? 'btn-active' : ''}`}
+                      onClick={() => {
+                        setTipoCuentaReg('empresa');
+                        setErrorReg('');
+                      }}
+                    >
+                      🏢 Empresa
+                    </button>
+                  </div>
+
+                  {tipoCuentaReg === 'empresa' && (
+                    <input
+                      type="text"
+                      className="input-control"
+                      placeholder="Nombre de la empresa"
+                      value={nombreEmpresaReg}
+                      onChange={(e) => setNombreEmpresaReg(e.target.value)}
+                      required
+                    />
+                  )}
+
                   <input
                     type="text"
                     className="input-control"

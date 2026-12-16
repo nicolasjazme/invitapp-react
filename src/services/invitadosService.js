@@ -1,7 +1,8 @@
 import { apiRequest } from './api';
 
-export async function obtenerInvitadosEvento(token) {
-  const data = await apiRequest('/api/eventos/mio/invitados', {
+export async function obtenerInvitadosEvento(eventoId, token) {
+  const query = eventoId ? `?eventoId=${encodeURIComponent(eventoId)}` : '';
+  const data = await apiRequest(`/api/eventos/mio/invitados${query}`, {
     method: 'GET',
     token,
   });
@@ -12,24 +13,31 @@ export async function obtenerInvitadosEvento(token) {
   return [];
 }
 
-export async function crearInvitadoEvento(token, payload) {
+export async function crearInvitadoEvento(eventoId, token, payload) {
   return apiRequest('/api/eventos/mio/invitados', {
     method: 'POST',
     token,
-    body: payload,
+    body: {
+      ...payload,
+      ...(eventoId ? { eventoId } : {}),
+    },
   });
 }
 
-export async function actualizarInvitadoEvento(invitadoId, token, payload) {
+export async function actualizarInvitadoEvento(eventoId, invitadoId, token, payload) {
   return apiRequest(`/api/eventos/mio/invitados/${invitadoId}`, {
     method: 'PUT',
     token,
-    body: payload,
+    body: {
+      ...payload,
+      ...(eventoId ? { eventoId } : {}),
+    },
   });
 }
 
-export async function eliminarInvitadoEvento(invitadoId, token) {
-  return apiRequest(`/api/eventos/mio/invitados/${invitadoId}`, {
+export async function eliminarInvitadoEvento(eventoId, invitadoId, token) {
+  const query = eventoId ? `?eventoId=${encodeURIComponent(eventoId)}` : '';
+  return apiRequest(`/api/eventos/mio/invitados/${invitadoId}${query}`, {
     method: 'DELETE',
     token,
   });

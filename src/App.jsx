@@ -3,7 +3,9 @@ import { CrearEvento } from './components/CrearEvento';
 import { DetalleEvento } from './components/DetalleEvento';
 import { InvitacionMagica } from './components/InvitacionMagica';
 import { LandingPage } from './components/LandingPage';
+import { SolicitudesAdmin } from './components/SolicitudesAdmin';
 import { TransicionTematica } from './components/TransicionTematica';
+import { VistaAdmin } from './components/VistaAdmin';
 import { apiRequest } from './services/api';
 import { eliminarEvento, obtenerMisEventos } from './services/eventosService';
 import './styles/invitapp.css';
@@ -19,12 +21,47 @@ function obtenerTituloEvento(evento) {
   );
 }
 
+function esRolAdministrador(usuario) {
+  const rol = String(usuario?.rol || '').toLowerCase();
+  return rol === 'administrador' || rol === 'admin';
+}
+
+function enriquecerUsuarioConTipoCuenta(userObj) {
+  if (!userObj || typeof userObj !== 'object') return null;
+
+  const correoLimpio = String(userObj.correo || userObj.email || '')
+    .trim()
+    .toLowerCase();
+
+  let infoLocal = null;
+  if (correoLimpio) {
+    try {
+      const raw = localStorage.getItem('invitapp_cuentas_empresa');
+      const mapa = raw ? JSON.parse(raw) : {};
+      infoLocal = mapa[correoLimpio] || null;
+    } catch {
+      infoLocal = null;
+    }
+  }
+
+  const tipoCuentaFinal =
+    userObj.tipoCuenta || infoLocal?.tipoCuenta || 'persona';
+  const nombreEmpresaFinal =
+    userObj.nombreEmpresa || infoLocal?.nombreEmpresa || '';
+
+  return {
+    ...userObj,
+    tipoCuenta: tipoCuentaFinal,
+    nombreEmpresa: nombreEmpresaFinal,
+  };
+}
+
 function App() {
   const [correo, setCorreo] = useState('');
   const [contrasena, setContrasena] = useState('');
   const [usuario, setUsuario] = useState(() => {
     const guardado = localStorage.getItem('usuario');
-    return guardado ? JSON.parse(guardado) : null;
+    return guardado ? enriquecerUsuarioConTipoCuenta(JSON.parse(guardado)) : null;
   });
   const [token, setToken] = useState(() => localStorage.getItem('token') || '');
 
@@ -48,6 +85,9 @@ function App() {
     return Boolean(params.get('invitacion'));
   });
   const [errorInvitacionPublica, setErrorInvitacionPublica] = useState('');
+
+  const esAdmin = esRolAdministrador(usuario);
+  const esCuentaEmpresa = String(usuario?.tipoCuenta || '').toLowerCase() === 'empresa';
 
   const eventoSeleccionado =
     eventos.find((ev) => (ev._id || ev.id) === eventoSeleccionadoId) || null;
@@ -102,7 +142,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!token) {
+    if (!token || esAdmin) {
       setEventos([]);
       return;
     }
@@ -133,7 +173,7 @@ function App() {
     return () => {
       activo = false;
     };
-  }, [token]);
+  }, [token, esAdmin]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -147,11 +187,13 @@ function App() {
         body: { correo, contrasena },
       });
 
+      const usuarioFinal = enriquecerUsuarioConTipoCuenta(data.usuario);
+
       setToken(data.token);
-      setUsuario(data.usuario);
+      setUsuario(usuarioFinal);
       setModalAuthAbierto(false);
       localStorage.setItem('token', data.token);
-      localStorage.setItem('usuario', JSON.stringify(data.usuario));
+      localStorage.setItem('usuario', JSON.stringify(usuarioFinal));
       dispararTransicionSesion();
     } catch (err) {
       setError(err.message || 'No se pudo iniciar sesión');
@@ -299,6 +341,12 @@ function App() {
           </>
         ) : (
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            {esAdmin && <span className="badge badge-neutral">Administrador</span>}
+            {!esAdmin && esCuentaEmpresa && (
+              <span className="badge badge-neutral">
+                🏢 Empresa{usuario.nombreEmpresa ? ` · ${usuario.nombreEmpresa}` : ''}
+              </span>
+            )}
             <span className="text-muted" style={{ fontSize: '0.88rem' }}>
               <strong style={{ color: '#0f172a' }}>{usuario.nombre || usuario.correo}</strong>
             </span>
@@ -332,14 +380,17 @@ function App() {
             setModoAuth(nuevoModo);
           }}
           onRegistroExitoso={(data) => {
+            const usuarioFinal = enriquecerUsuarioConTipoCuenta(data.usuario);
             setToken(data.token);
-            setUsuario(data.usuario);
+            setUsuario(usuarioFinal);
             setModalAuthAbierto(false);
             localStorage.setItem('token', data.token);
-            localStorage.setItem('usuario', JSON.stringify(data.usuario));
+            localStorage.setItem('usuario', JSON.stringify(usuarioFinal));
             dispararTransicionSesion();
           }}
         />
+      ) : esAdmin ? (
+        <VistaAdmin token={token} usuario={usuario} />
       ) : eventoSeleccionado ? (
         <DetalleEvento
           evento={eventoSeleccionado}
@@ -347,140 +398,166 @@ function App() {
           onVolver={() => setEventoSeleccionadoId('')}
         />
       ) : (
-        <section className="card-panel fade-up" style={{ display: 'grid', gap: '1.75rem' }}>
-          <div>
-            <h2 style={{ marginTop: 0, marginBottom: '1rem' }}>Mis celebraciones</h2>
+        <div style={{ display: 'grid', gap: '1.75rem' }}>
+          <section className="card-panel fade-up" style={{ display: 'grid', gap: '1.75rem' }}>
+            <div>
+              <h2 style={{ marginTop: 0, marginBottom: '1rem' }}>
+                {esCuentaEmpresa ? 'Mis eventos empresariales' : 'Mis celebraciones'}
+              </h2>
 
-            {mensajeEvento && <p className="msg-ok">{mensajeEvento}</p>}
-            {loadingEventos && <p className="text-muted">Cargando tus eventos...</p>}
-            {error && <p className="msg-error">{error}</p>}
+              {mensajeEvento && <p className="msg-ok">{mensajeEvento}</p>}
+              {loadingEventos && <p className="text-muted">Cargando tus eventos...</p>}
+              {error && <p className="msg-error">{error}</p>}
 
-            {!loadingEventos && !error && eventos.length === 0 && (
-              <p className="text-muted">Aún no tienes celebraciones creadas en este usuario.</p>
-            )}
+              {!loadingEventos && !error && eventos.length === 0 && (
+                <p className="text-muted">
+                  {esCuentaEmpresa
+                    ? 'Aún no tienes eventos empresariales creados en esta cuenta.'
+                    : 'Aún no tienes celebraciones creadas en este usuario.'}
+                </p>
+              )}
 
-            <div className="grid-cards">
-              {eventos.map((ev) => {
-                const id = ev._id || ev.id;
-                const pidiendoConfirmacion = confirmarEliminarId === id;
-                const ocupado = eliminandoId === id;
-                const modulosCard = obtenerModulosActivos(ev).filter((m) => CATALOGO_MODULOS[m]);
+              <div className="grid-cards">
+                {eventos.map((ev) => {
+                  const id = ev._id || ev.id;
+                  const pidiendoConfirmacion = confirmarEliminarId === id;
+                  const ocupado = eliminandoId === id;
+                  const modulosCard = obtenerModulosActivos(ev).filter((m) => CATALOGO_MODULOS[m]);
 
-                return (
-                  <article key={id} className="evento-card">
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'start',
-                        gap: '8px',
-                      }}
-                    >
-                      <h3 style={{ margin: '0 0 6px 0', fontSize: '1.12rem' }}>
-                        {obtenerTituloEvento(ev)}
-                      </h3>
-                      <span className="badge badge-neutral">{ev.tipo_evento || 'personalizado'}</span>
-                    </div>
-
-                    <p className="text-muted" style={{ margin: '0 0 10px 0', fontSize: '0.84rem' }}>
-                      {ev.fecha ? `📅 ${String(ev.fecha).slice(0, 10)}` : '📅 Fecha por definir'}
-                      {ev.hora ? ` · 🕒 ${ev.hora}` : ''}
-                      {ev.lugar || ev.direccion ? ` · 📍 ${ev.lugar || ev.direccion}` : ''}
-                    </p>
-
-                    {modulosCard.length > 0 && (
+                  return (
+                    <article key={id} className="evento-card">
                       <div
-                        style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginBottom: '12px' }}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'start',
+                          gap: '8px',
+                        }}
                       >
-                        {modulosCard.slice(0, 4).map((m) => (
-                          <span
-                            key={m}
-                            style={{
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              padding: '2px 8px',
-                              borderRadius: '999px',
-                              backgroundColor: '#f1f5f9',
-                              color: '#334155',
-                            }}
-                          >
-                            {CATALOGO_MODULOS[m].emoji} {CATALOGO_MODULOS[m].titulo}
-                          </span>
-                        ))}
-                        {modulosCard.length > 4 && (
-                          <span
-                            style={{
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              padding: '2px 8px',
-                              borderRadius: '999px',
-                              backgroundColor: '#eef2ff',
-                              color: '#4338ca',
-                            }}
-                          >
-                            +{modulosCard.length - 4} más
-                          </span>
-                        )}
+                        <h3 style={{ margin: '0 0 6px 0', fontSize: '1.12rem' }}>
+                          {obtenerTituloEvento(ev)}
+                        </h3>
+                        <span className="badge badge-neutral">
+                          {ev.tipo_evento || 'personalizado'}
+                        </span>
                       </div>
-                    )}
 
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={() => handleSeleccionarEvento(ev)}
+                      <p className="text-muted" style={{ margin: '0 0 10px 0', fontSize: '0.84rem' }}>
+                        {ev.fecha ? `📅 ${String(ev.fecha).slice(0, 10)}` : '📅 Fecha por definir'}
+                        {ev.hora ? ` · 🕒 ${ev.hora}` : ''}
+                        {ev.lugar || ev.direccion ? ` · 📍 ${ev.lugar || ev.direccion}` : ''}
+                      </p>
+
+                      {modulosCard.length > 0 && (
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            gap: '5px',
+                            marginBottom: '12px',
+                          }}
+                        >
+                          {modulosCard.slice(0, 4).map((m) => (
+                            <span
+                              key={m}
+                              style={{
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                padding: '2px 8px',
+                                borderRadius: '999px',
+                                backgroundColor: '#f1f5f9',
+                                color: '#334155',
+                              }}
+                            >
+                              {CATALOGO_MODULOS[m].emoji} {CATALOGO_MODULOS[m].titulo}
+                            </span>
+                          ))}
+                          {modulosCard.length > 4 && (
+                            <span
+                              style={{
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                padding: '2px 8px',
+                                borderRadius: '999px',
+                                backgroundColor: '#eef2ff',
+                                color: '#4338ca',
+                              }}
+                            >
+                              +{modulosCard.length - 4} más
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      <div
+                        style={{
+                          display: 'flex',
+                          gap: '8px',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                        }}
                       >
-                        Administrar evento
-                      </button>
-
-                      {!pidiendoConfirmacion ? (
                         <button
                           type="button"
-                          className="btn btn-danger"
-                          disabled={ocupado}
-                          onClick={() => setConfirmarEliminarId(id)}
+                          className="btn btn-primary"
+                          onClick={() => handleSeleccionarEvento(ev)}
                         >
-                          Eliminar
+                          Administrar evento
                         </button>
-                      ) : (
-                        <>
+
+                        {!pidiendoConfirmacion ? (
                           <button
                             type="button"
                             className="btn btn-danger"
                             disabled={ocupado}
-                            onClick={() => handleEliminarEvento(id)}
+                            onClick={() => setConfirmarEliminarId(id)}
                           >
-                            {ocupado ? 'Eliminando...' : 'Confirmar'}
+                            Eliminar
                           </button>
-                          <button
-                            type="button"
-                            className="btn"
-                            disabled={ocupado}
-                            onClick={() => setConfirmarEliminarId('')}
-                          >
-                            Cancelar
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-danger"
+                              disabled={ocupado}
+                              onClick={() => handleEliminarEvento(id)}
+                            >
+                              {ocupado ? 'Eliminando...' : 'Confirmar'}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn"
+                              disabled={ocupado}
+                              onClick={() => setConfirmarEliminarId('')}
+                            >
+                              Cancelar
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             </div>
-          </div>
 
-          <CrearEvento
-            token={token}
-            onEventoCreado={(eventoNuevo) => {
-              setMensajeEvento('');
-              if (eventoNuevo && (eventoNuevo._id || eventoNuevo.id)) {
-                setEventos((prev) => [eventoNuevo, ...prev]);
-              } else {
-                obtenerMisEventos(token).then(setEventos).catch(() => {});
-              }
-            }}
-          />
-        </section>
+            <CrearEvento
+              token={token}
+              tipoCuenta={usuario?.tipoCuenta || 'persona'}
+              nombreEmpresa={usuario?.nombreEmpresa || ''}
+              onEventoCreado={(eventoNuevo) => {
+                setMensajeEvento('');
+                if (eventoNuevo && (eventoNuevo._id || eventoNuevo.id)) {
+                  setEventos((prev) => [eventoNuevo, ...prev]);
+                } else {
+                  obtenerMisEventos(token).then(setEventos).catch(() => {});
+                }
+              }}
+            />
+          </section>
+
+          <SolicitudesAdmin modo="anfitrion" token={token} usuario={usuario} />
+        </div>
       )}
     </div>
   );

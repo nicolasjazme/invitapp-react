@@ -1,5 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../services/api';
 import {
   actualizarInvitadoEvento,
@@ -8,7 +8,6 @@ import {
   obtenerInvitadosEvento,
 } from '../services/invitadosService';
 import { CATALOGO_MODULOS, obtenerModulosActivos } from '../utils/modulosEvento';
-import { ControlAccesoQr } from './ControlAccesoQr';
 import { GestorModuloEvento } from './GestorModuloEvento';
 import { InvitacionMagica } from './InvitacionMagica';
 
@@ -50,6 +49,9 @@ export function DetalleEvento({ evento, token, onVolver }) {
   const [guardandoModulos, setGuardandoModulos] = useState(false);
   const [msgModulos, setMsgModulos] = useState('');
 
+  const [listaCerrada, setListaCerrada] = useState(Boolean(evento?.listaCerrada));
+  const [guardandoLista, setGuardandoLista] = useState(false);
+
   const [invitados, setInvitados] = useState([]);
   const [loadingInvitados, setLoadingInvitados] = useState(false);
   const [errorInvitados, setErrorInvitados] = useState('');
@@ -63,28 +65,32 @@ export function DetalleEvento({ evento, token, onVolver }) {
   const [mostrarInvitacion, setMostrarInvitacion] = useState(false);
   const [invitadoInvitacion, setInvitadoInvitacion] = useState(null);
 
-  const cargarInvitados = async (signalActivo = { current: true }) => {
-    if (!token) return;
-    setLoadingInvitados(true);
-    setErrorInvitados('');
-    try {
-      const lista = await obtenerInvitadosEvento(token);
-      if (signalActivo.current) setInvitados(lista);
-    } catch (err) {
-      if (signalActivo.current) {
-        setInvitados([]);
-        setErrorInvitados(err.message || 'No se pudieron cargar los invitados.');
+  const cargarInvitados = useCallback(
+    async (signalActivo = { current: true }) => {
+      if (!eventoId || !token) return;
+      setLoadingInvitados(true);
+      setErrorInvitados('');
+      try {
+        const lista = await obtenerInvitadosEvento(eventoId, token);
+        if (signalActivo.current) setInvitados(lista);
+      } catch (err) {
+        if (signalActivo.current) {
+          setInvitados([]);
+          setErrorInvitados(err.message || 'No se pudieron cargar los invitados.');
+        }
+      } finally {
+        if (signalActivo.current) setLoadingInvitados(false);
       }
-    } finally {
-      if (signalActivo.current) setLoadingInvitados(false);
-    }
-  };
+    },
+    [eventoId, token]
+  );
 
   useEffect(() => {
     const iniciales = obtenerModulosActivos(evento).filter((m) => CATALOGO_MODULOS[m]);
     setModulosEvento(iniciales);
     setModuloActivo(iniciales[0] || '');
     setPestanaActiva('modulos');
+    setListaCerrada(Boolean(evento?.listaCerrada));
     setMsgModulos('');
     setMensajeInvitado('');
     setErrorInvitados('');
@@ -98,9 +104,36 @@ export function DetalleEvento({ evento, token, onVolver }) {
     return () => {
       signalInvitados.current = false;
     };
-  }, [eventoId, token]);
+  }, [evento, eventoId, evento?.listaCerrada, cargarInvitados]);
 
   if (!evento) return null;
+
+  const handleToggleListaCerrada = async () => {
+    if (!eventoId || !token || guardandoLista) return;
+
+    const siguienteValor = !listaCerrada;
+    setGuardandoLista(true);
+    setErrorInvitados('');
+    setMensajeInvitado('');
+
+    try {
+      await apiRequest(`/api/eventos/${eventoId}`, {
+        method: 'PUT',
+        token,
+        body: { listaCerrada: siguienteValor },
+      });
+      setListaCerrada(siguienteValor);
+      setMensajeInvitado(
+        siguienteValor
+          ? 'Lista cerrada activada: solo invitados cargados podrán confirmar desde el enlace.'
+          : 'Lista abierta activada: cualquier persona con el enlace podrá confirmar.'
+      );
+    } catch (err) {
+      setErrorInvitados(err?.message || 'No se pudo actualizar el modo de la lista.');
+    } finally {
+      setGuardandoLista(false);
+    }
+  };
 
   const handleToggleModuloEvento = async (clave) => {
     if (!eventoId || !token) return;
@@ -138,14 +171,14 @@ export function DetalleEvento({ evento, token, onVolver }) {
 
   const handleCrearInvitado = async (e) => {
     e.preventDefault();
-    if (!nombreInvitado.trim() || !correoInvitado.trim()) return;
+    if (!nombreInvitado.trim() || !correoInvitado.trim() || !eventoId) return;
 
     setGuardandoInvitado(true);
     setErrorInvitados('');
     setMensajeInvitado('');
 
     try {
-      const creado = await crearInvitadoEvento(token, {
+      const creado = await crearInvitadoEvento(eventoId, token, {
         nombre: nombreInvitado.trim(),
         correo: correoInvitado.trim(),
       });
@@ -168,7 +201,7 @@ export function DetalleEvento({ evento, token, onVolver }) {
 
   const handleCambiarEstadoInvitado = async (invitado) => {
     const invitadoId = invitado?._id || invitado?.id;
-    if (!invitadoId) return;
+    if (!invitadoId || !eventoId) return;
 
     const estadoActual = invitado.estadoAsistencia || invitado.estado || 'pendiente';
     const nuevoEstado = siguienteEstadoInvitado(estadoActual);
@@ -178,7 +211,7 @@ export function DetalleEvento({ evento, token, onVolver }) {
     setMensajeInvitado('');
 
     try {
-      const respuesta = await actualizarInvitadoEvento(invitadoId, token, {
+      const respuesta = await actualizarInvitadoEvento(eventoId, invitadoId, token, {
         nombre: invitado.nombre,
         correo: invitado.correo,
         estadoAsistencia: nuevoEstado,
@@ -209,14 +242,14 @@ export function DetalleEvento({ evento, token, onVolver }) {
 
   const handleEliminarInvitado = async (invitado) => {
     const invitadoId = invitado?._id || invitado?.id;
-    if (!invitadoId) return;
+    if (!invitadoId || !eventoId) return;
 
     setAccionInvitadoId(invitadoId);
     setErrorInvitados('');
     setMensajeInvitado('');
 
     try {
-      await eliminarInvitadoEvento(invitadoId, token);
+      await eliminarInvitadoEvento(eventoId, invitadoId, token);
       setInvitados((prev) => prev.filter((actual) => (actual._id || actual.id) !== invitadoId));
       if (qrAbiertoId === invitadoId) setQrAbiertoId('');
       setMensajeInvitado('Invitado eliminado correctamente.');
@@ -231,6 +264,11 @@ export function DetalleEvento({ evento, token, onVolver }) {
   const invitadosConfirmados = invitados.filter(
     (inv) => String(inv.estadoAsistencia || inv.estado || '').toLowerCase() === 'confirmado'
   );
+  const eventoSincronizado = {
+    ...evento,
+    listaCerrada,
+    invitados,
+  };
 
   return (
     <div className="card-panel fade-up">
@@ -273,7 +311,7 @@ export function DetalleEvento({ evento, token, onVolver }) {
       {mostrarInvitacion && (
         <div style={{ marginTop: '1rem' }}>
           <InvitacionMagica
-            evento={evento}
+            evento={eventoSincronizado}
             invitadoSeleccionado={invitadoInvitacion}
             token={token}
             onCerrar={() => {
@@ -396,6 +434,43 @@ export function DetalleEvento({ evento, token, onVolver }) {
 
       {pestanaActiva === 'invitados' && (
         <div style={{ marginTop: '1.15rem' }}>
+          <div
+            className="card-subtle"
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '10px',
+              flexWrap: 'wrap',
+              marginBottom: '12px',
+              backgroundColor: '#ffffff',
+            }}
+          >
+            <div>
+              <strong style={{ fontSize: '0.92rem', display: 'block' }}>
+                Control de acceso por enlace público
+              </strong>
+              <span className="text-muted" style={{ fontSize: '0.8rem' }}>
+                {listaCerrada
+                  ? 'Solo correos previamente cargados en la lista pueden confirmar.'
+                  : 'Cualquier persona con el enlace puede confirmar su asistencia.'}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              className={`btn ${listaCerrada ? 'btn-primary' : ''}`}
+              disabled={guardandoLista}
+              onClick={handleToggleListaCerrada}
+            >
+              {guardandoLista
+                ? 'Guardando...'
+                : listaCerrada
+                  ? '🔒 Lista cerrada (solo invitados cargados)'
+                  : '🔓 Lista abierta (cualquiera con el link)'}
+            </button>
+          </div>
+
           <form
             onSubmit={handleCrearInvitado}
             className="card-subtle"
@@ -564,7 +639,7 @@ export function DetalleEvento({ evento, token, onVolver }) {
 
       {pestanaActiva === 'checkin' && (
         <div style={{ marginTop: '1.15rem' }}>
-          <ControlAccesoQr eventoId={eventoId} invitadosConfirmados={invitadosConfirmados} />
+          <ControlAccesoQR eventoId={eventoId} invitadosConfirmados={invitadosConfirmados} />
         </div>
       )}
     </div>
